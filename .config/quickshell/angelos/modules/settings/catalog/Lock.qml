@@ -219,6 +219,20 @@ CatPage {
             }
         }
         CatToggle {
+            label: I18n.t("Уведомления", "Notifications")
+            hint: I18n.t("что пришло, пока экран заблокирован: приложение и от кого, стопкой справа. Клик — откроется после входа, смахнуть — убрать", "what came while locked: the app and who, a stack on the right. Click: opens once unlocked; swipe: gone")
+            preview: "LockScreen"
+            checked: Config.lock.notifs
+            onToggled: c => Config.lock.notifs = c
+        }
+        CatToggle {
+            visible: Config.lock.notifs
+            label: I18n.t("Текст уведомлений", "Notification text")
+            hint: I18n.t("показывать и сам текст. Его увидит любой у компьютера; в эфире и при записи OBS он скрыт всегда", "show the text too. Anyone at the computer sees it; on air or while OBS records it is always hidden")
+            checked: Config.lock.notifsText
+            onToggled: c => Config.lock.notifsText = c
+        }
+        CatToggle {
             label: I18n.t("Логотип", "Logo")
             hint: I18n.t("логотип angelOS над часами (какой — «Пуск» → «Кнопка «Пуск» и логотип»)", "the angelOS logo above the clock (pick one in Start → The Start button and the logo)")
             checked: Config.lock.logo

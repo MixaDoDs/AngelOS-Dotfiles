@@ -223,6 +223,37 @@ CatPage {
             }
         }
     }
+    // services/AskPass: the keyring's and GPG's password questions in angelOS's own window
+    CatGroup {
+        name: "passwords"
+        title: I18n.t("Окна паролей", "Password windows")
+        icon: "lock"
+        CatToggle {
+            label: I18n.t("Свои окна паролей", "angelOS's own password windows")
+            hint: I18n.t("Связка ключей (gnome-keyring) и ключи GPG спрашивают пароль в окне angelOS, как и права администратора. Выключено — их обычные окна", "The keyring (gnome-keyring) and GPG keys ask for a password in angelOS's window, as admin rights do. Off: their usual windows")
+            checked: Config.system.askpass !== false
+            onToggled: v => Config.system.askpass = v
+        }
+    }
+    // services/PhoneLink: the real phone's window (KDE Connect + adb/scrcpy)
+    CatGroup {
+        name: "phonelink"
+        title: I18n.t("Телефон", "Phone")
+        icon: "phone"
+        CatToggle {
+            label: I18n.t("Окно телефона", "The phone's window")
+            hint: I18n.t("Уведомления и сообщения телефона, его экран и приложения окнами, камера и микрофон — через KDE Connect и отладку по Wi-Fi. Открыть: поиск «Телефон» или angelos phonelink", "The phone's notifications and messages, its screen and apps as windows, its camera and mic — through KDE Connect and wireless debugging. Open: search «Phone» or angelos phonelink")
+            checked: Config.system.phoneLink !== false
+            onToggled: v => Config.system.phoneLink = v
+        }
+        CatButton {
+            present: PhoneLink.wanted
+            label: PhoneLink.device ? PhoneLink.device.name + (PhoneLink.device.reachable ? "" : I18n.t(" · не в сети", " · away")) : I18n.t("Телефон не связан через KDE Connect", "No phone paired through KDE Connect")
+            text: I18n.t("Открыть", "Open")
+            icon: "phone"
+            onClicked: PhoneLink.show()
+        }
+    }
     // Recovery: progress + settings on your GitHub (a private repo) or in a file
     CatGroup {
         name: "recovery"

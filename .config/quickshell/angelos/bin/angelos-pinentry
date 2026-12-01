@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""gpg-agent's pinentry in angelOS's own password window (scripts/askpass.py, services/AskPass):
+the Assuan protocol on stdin/stdout, each GETPIN / CONFIRM / MESSAGE asked over
+$XDG_RUNTIME_DIR/angelos/askpass.sock. No shell to ask (a TTY, the shell down): the system's
+pinentry takes over at once, with the same arguments.
+
+  ~/.gnupg/gpg-agent.conf:  pinentry-program ~/.config/quickshell/angelos/bin/angelos-pinentry
+  (services/AskPass writes that line itself, and takes it away when switched off)
+"""
+import json
+import os
+import socket
+import sys
+import urllib.parse
+
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "angelos", "askpass.sock")
+FALLBACKS = ["/usr/bin/pinentry-qt", "/usr/bin/pinentry-gtk", "/usr/bin/pinentry-gnome3", "/usr/bin/pinentry-curses", "/usr/bin/pinentry-tty"]
+CANCELED = "ERR 83886179 Operation cancelled <Pinentry>"
+NOT_CONFIRMED = "ERR 83886194 Not confirmed <Pinentry>"
+
+
+def reachable():
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(0.5)
+        s.connect(SOCK)
+        s.close()
+        return True
+    except OSError:
+        return False
+
+
+def fallback():
+    for p in FALLBACKS:
+        if os.access(p, os.X_OK):
+            os.execv(p, [p] + sys.argv[1:])
+    sys.exit(1)
+
+
+def ask(question):
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(SOCK)
+        s.sendall((json.dumps(question, ensure_ascii=False) + "\n").encode())
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        s.close()
+        return json.loads(data.decode() or "{}")
+    except (OSError, ValueError):
+        return {"ok": False}
+
+
+def unescape(t):
+    return urllib.parse.unquote(t)
+
+
+def escape(t):
+    return t.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def main():
+    if not reachable():
+        fallback()
+    out = sys.stdout
+    st = {}
+
+    def send(line):
+        out.write(line + "\n")
+        out.flush()
+
+    send("OK Pleased to meet you")
+    for raw in sys.stdin:
+        line = raw.rstrip("\n")
+        cmd, _, arg = line.partition(" ")
+        cmd = cmd.upper()
+        if cmd in ("SETDESC", "SETPROMPT", "SETTITLE", "SETERROR", "SETOK", "SETCANCEL", "SETNOTOK", "SETREPEAT", "SETKEYINFO"):
+            st[cmd] = unescape(arg)
+            send("OK")
+        elif cmd == "GETPIN":
+            a = ask({"kind": "password", "source": "gpg", "title": st.get("SETTITLE", ""),
+                     "message": st.get("SETPROMPT", "").rstrip(":"), "description": st.get("SETDESC", ""),
+                     "warning": st.get("SETERROR", ""), "ok": st.get("SETOK", ""), "cancel": st.get("SETCANCEL", ""),
+                     "newPassword": "SETREPEAT" in st})
+            st.pop("SETERROR", None)
+            if a.get("ok"):
+                if a.get("secret"):
+                    send("D " + escape(a["secret"]))
+                if "SETREPEAT" in st:
+                    send("S PIN_REPEATED")
+                send("OK")
+            else:
+                send(CANCELED)
+        elif cmd in ("CONFIRM", "MESSAGE"):
+            one = cmd == "MESSAGE" or "--one-button" in arg
+            a = ask({"kind": "message" if one else "confirm", "source": "gpg", "title": st.get("SETTITLE", ""),
+                     "message": "", "description": st.get("SETDESC", ""), "warning": st.get("SETERROR", ""),
+                     "ok": st.get("SETOK", ""), "cancel": st.get("SETCANCEL", "")})
+            send("OK" if a.get("ok") or one else NOT_CONFIRMED)
+        elif cmd == "GETINFO":
+            info = {"pid": str(os.getpid()), "version": "1.0", "flavor": "angelos", "ttyinfo": "- - -"}.get(arg.strip())
+            if info:
+                send("D " + info)
+            send("OK")
+        elif cmd == "BYE":
+            send("OK closing connection")
+            break
+        else:   # OPTION, RESET, SETTIMEOUT, SETQUALITYBAR… : nothing to do
+            send("OK")
+
+
+if __name__ == "__main__":
+    main()

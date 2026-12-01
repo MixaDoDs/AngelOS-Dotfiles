@@ -189,6 +189,22 @@ Singleton {
     function resolve(output, idx) {
         return pixel(pick(raw(output, idx), output), output);
     }
+    // the picker's look before a pick (services/WallPicker): only drawn (WallpaperView), never
+    // kept, the palette stays with the real one
+    property var previews: ({})          // output -> path
+    // a pick made from a look (WallpaperView plays the full transition from what was up before)
+    signal commitFromPreview(var outputs)
+    function previewFor(output) {
+        const p = previews[output];
+        return p ? pixel(pick(p, output), output) : "";
+    }
+    function setPreview(outputs, path) {
+        const m = {};
+        if (path)
+            for (const o of outputs)
+                m[o] = path;
+        previews = m;
+    }
 
     // ---- pixel wallpapers (Settings → Wallpaper → Pixel wallpaper, scripts/wall-pixelate.py) ----
     // Any picture redrawn in big pixels: a copy per screen, made once into the cache at exactly
@@ -603,6 +619,29 @@ Singleton {
             return _hellEdit(w => path ? w.workspaces[key(output, idx)] = path : delete w.workspaces[key(output, idx)]);
         Config.setIn(Config.wallpaper, "workspaces", key(output, idx), path);
     }
+    // one picture for another wherever it is put up (heaven's: everywhere, a monitor, a desk) —
+    // a scene made from it (services/SceneMaker) and back; nowhere: on that screen
+    function swapPicture(from, to, output) {
+        scan();
+        const w = Config.wallpaper;
+        let n = 0;
+        if (w.fallback && sameSet(w.fallback, from)) {
+            w.fallback = to;
+            n++;
+        }
+        for (const k in (w.outputs || {}))
+            if (sameSet(w.outputs[k], from)) {
+                Config.setIn(w, "outputs", k, to);
+                n++;
+            }
+        for (const k in (w.workspaces || {}))
+            if (sameSet(w.workspaces[k], from)) {
+                Config.setIn(w, "workspaces", k, to);
+                n++;
+            }
+        if (!n && output)
+            setForOutput(output, to);
+    }
     function setEverywhere(path) {
         Achievements.note("wallpaper.set");
         if (hellOn)
@@ -763,6 +802,64 @@ Singleton {
             }
             root.fitQueue = root.fitQueue.filter(p => p !== source);
             Qt.callLater(root._fitNext);
+        }
+    }
+
+    // the picker's cards (modules/wallpicker/WallCard) show small copies made once into the
+    // cache (scripts/wall-thumbs.py), not the 4K pictures decoded again on every opening
+    property var thumbs: ({})          // picture -> its 320×180 copy ("" = none could be made)
+    readonly property bool thumbing: thumber.running
+    // the card's picture: its copy; while copies are being made, nothing yet (no full decode
+    // racing the maker); a picture never handed to the maker: itself
+    function thumbFor(path) {
+        const t = thumbs[path];
+        return t !== undefined ? t || path : thumbing ? "" : path;
+    }
+    property var _thumbWant: []
+    property bool _thumbAgain: false
+    function makeThumbs(paths) {
+        _thumbWant = paths.filter(p => p && p.startsWith("/") && thumbs[p] === undefined);
+        if (thumber.running)
+            _thumbAgain = true;      // asked again mid-way (a new download): once this one is done
+        else if (_thumbWant.length)
+            thumber.running = true;
+    }
+    property var _thumbGot: ({})
+    Timer {
+        id: thumbFlush
+        interval: 250
+        onTriggered: {
+            root.thumbs = Object.assign({}, root.thumbs, root._thumbGot);
+            root._thumbGot = {};
+        }
+    }
+    Process {
+        id: thumber
+        command: ["python3", Quickshell.shellDir + "/scripts/wall-thumbs.py"]
+        stdinEnabled: true
+        onStarted: {
+            write(root._thumbWant.join("\n") + "\n");
+            stdinEnabled = false;
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                const i = line.indexOf("\t");
+                if (i < 0)
+                    return;
+                root._thumbGot[line.slice(0, i)] = line.slice(i + 1);
+                if (!thumbFlush.running)
+                    thumbFlush.start();
+            }
+        }
+        onExited: {
+            stdinEnabled = true;
+            thumbFlush.stop();
+            root.thumbs = Object.assign({}, root.thumbs, root._thumbGot);
+            root._thumbGot = {};
+            if (root._thumbAgain) {
+                root._thumbAgain = false;
+                Qt.callLater(() => root.makeThumbs(root._thumbWant));
+            }
         }
     }
 

@@ -427,6 +427,8 @@ IpcHandler {
             return Angel.ownerAngel() ? "ok" : !Owner.enabled ? "owner only" : Angel.demon ? "not now" : "she is an angel already";
         if (cmd === "summon")
             return Angel.summon();
+        if (cmd === "happiness")
+            return Happiness.invite() ? "ok" : "Angel is busy or unavailable";
         // heaven ↔ hell at once, once the angel has come back three times (or for the owner)
         if (cmd === "portal")
             return Angel.portal() ? "ok" : Angel.transition ? "busy" : "closed: " + Angel.returns + "/" + Angel.returnsNeeded + " returns";
@@ -470,7 +472,7 @@ IpcHandler {
         else if (debug && cmd === "realm")
             return "burning to " + DesktopWidgets.burnPreview(arg);
         else if (cmd !== "status")
-            return "summon | portal | tip | joke | hint | ask <text> | plea | talk | gift | stay | menu [main|ask] | status" + (Owner.enabled ? " | angel" : "");
+            return "summon | happiness | portal | tip | joke | hint | ask <text> | plea | talk | gift | stay | menu [main|ask] | status" + (Owner.enabled ? " | angel" : "");
         return JSON.stringify({
             "character": Story.player.character,
             "shown": Angel.shown,
@@ -599,13 +601,32 @@ IpcHandler {
             return;
         ShotEdit.edit(path);
     }
+    // the real phone's window (services/PhoneLink): again closes it
+    function phonelink(): void {
+        if (!Shell.setupLocked)
+            PhoneLink.toggle();
+    }
+    // the wallpaper picker (services/WallPicker) on the focused screen: Mod+Ctrl+W, again closes it
+    function wallpicker(): void {
+        WallPicker.toggle("");
+    }
+    // the shortcut sheet (services/KeySheet): Mod+/ opens it to stay, again closes it
+    function keysheet(): void {
+        KeySheet.toggle();
+    }
+    // a picture pinned over the windows (services/ShotPins)
+    function shotPin(path: string): void {
+        if (Shell.setupLocked || !path)
+            return;
+        ShotPins.pin(path, "");
+    }
     // Quick Look: a look at a file without opening it (Space in Nautilus calls it by itself)
     function quicklook(path: string): void {
         if (Shell.setupLocked)
             return;
         QuickLook.show(path, false);
     }
-    // the mini island: a page in a small window of its own; clicks through it on and off
+    // the mini island: a page in a small window of its own; Mod+Alt+I puts it away and back
     function island(url: string): void {
         if (Shell.setupLocked)
             return;
@@ -641,8 +662,13 @@ IpcHandler {
             return;
         LensSearch.search(path);
     }
+    // Mod+Alt+I: the mini island away and back (services/Island.toggle)
+    function islandToggle(): void {
+        Island.toggle();
+    }
+    // its name in key files from before (24.11: clicks through it are gone)
     function islandThrough(): void {
-        Island.setThrough(!Island.through);
+        Island.toggle();
     }
     // «Обслуживание»: the page, and a fresh look at the computer
     function care(): void {

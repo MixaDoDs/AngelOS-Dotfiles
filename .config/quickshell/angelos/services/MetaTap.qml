@@ -7,13 +7,14 @@ import Quickshell.Io
 import qs.config
 
 // A short tap of Meta opens the Start menu, like on Windows (scripts/meta-tap.py).
-// Holding Meta or using it in a shortcut does nothing.
+// Holding Meta alone shows the shortcut sheet (services/KeySheet) until it is let go;
+// using it in a shortcut does neither.
 Singleton {
     id: root
 
     property string status: "off"      // off | starting | ready | noperm | noevdev | error
     // a dev instance next to the live one would open a second menu on every tap
-    readonly property bool wanted: Config.ready && Config.bar.metaTap && (!Shell.dev || Quickshell.env("ANGELOS_DEV_TAP") === "1")
+    readonly property bool wanted: Config.ready && (Config.bar.metaTap || Config.bar.keySheetHold) && (!Shell.dev || Quickshell.env("ANGELOS_DEV_TAP") === "1")
 
     function coversOutput(w) {
         const s = Shell.screenByName(Niri.focusedOutput);
@@ -21,6 +22,8 @@ Singleton {
         return !!s && !!size && size[0] >= s.width && size[1] >= s.height;
     }
     function tap() {
+        if (!Config.bar.metaTap)
+            return;
         if (Shell.locked || Shell.sessionOpen || Shell.clipboardOpen || Idle.active)
             return;
         if (Shell.launcherOpen) {
@@ -46,6 +49,10 @@ Singleton {
             onRead: line => {
                 if (line === "tap")
                     root.tap();
+                else if (line === "down")
+                    KeySheet.holdStart();
+                else if (line === "spoil" || line === "up")
+                    KeySheet.holdEnd();
                 else if (["ready", "noperm", "noevdev"].includes(line))
                     root.status = line;
             }

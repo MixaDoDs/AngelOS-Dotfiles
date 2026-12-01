@@ -2,16 +2,20 @@
 // (logins stay), no address bar. Its own process (qml6 + QtWebEngine): the shell can't host
 // Chromium, and a page that falls over takes only this window with it.
 // The shell talks by a little command file (ANGELOS_ISLAND_CMD, read here), the island
-// answers with "ISLAND {json}" lines on stderr: tuck (to an edge), fullscreen, through,
-// browser {url} (↗: the shell opens it), closed. Commands: open {url}, through {on}, browser (= ↗), quit.
+// answers with "ISLAND {json}" lines on stderr: fullscreen, browser {url} (↗: the shell opens
+// it), helium {url} (the page into the user's Helium, the site remembered), closed.
+// Commands: open {url}, browser (= ↗), quit. The window's own buttons (pin, see-through, full
+// screen, away, close) are the shell's, in its ear above the window (modules/island/IslandEar):
+// here only the page's — back, reload, its title (a handle to drag the window by), Helium.
 import QtQuick
 import QtQuick.Window
 import QtWebEngine
 
 Window {
     id: win
-    // qml6 Island.qml -- URL CMDFILE WIDTH HEIGHT [dev] [shell-opens]   (the size: services/Island.startSize)
+    // qml6 Island.qml -- URL CMDFILE WIDTH HEIGHT [dev] [shell-opens] [helium]   (the size: services/Island.startSize)
     // shell-opens: the shell opens ↗'s page (a shell of before it: the island does)
+    // helium: the user has Helium — the button that moves the page there (with their logins)
     readonly property var args: {
         const a = Qt.application.arguments;
         return a.slice(a.indexOf("--") + 1);
@@ -23,10 +27,10 @@ Window {
     // the niri rule finds it by this title (the page's own title goes into the strip)
     title: args.indexOf("dev", 4) > 0 ? "angelOS · Остров [dev]" : "angelOS · Остров"
     readonly property bool shellOpens: args.indexOf("shell-opens", 4) > 0
+    readonly property bool helium: args.indexOf("helium", 4) > 0
 
     readonly property string cmdFile: args[1] || ""
     property int seq: -1
-    property bool through: false        // clicks go through it to what is under it
 
     // our Lens page (services/Island.lens) is a file that posts the picture to Google: only it
     // may reach the net from file:// (a page loaded from a file can't otherwise)
@@ -63,7 +67,17 @@ Window {
     function say(o) {
         console.warn("ISLAND " + JSON.stringify(o));
     }
-    flags: through ? (Qt.Window | Qt.WindowTransparentForInput) : Qt.Window
+    // the page into the user's Helium: there with their logins; the shell keeps the site for it
+    function toHelium() {
+        win.say({
+            "ev": "helium",
+            "url": view.url.toString()
+        });
+        win.say({
+            "ev": "closed"
+        });
+        Qt.quit();
+    }
 
     // shortcut: polls the command file (qml6 has no stdin), cheap at 4 Hz; a socket if it ever matters
     Timer {
@@ -94,8 +108,6 @@ Window {
                 win.go(c.url);
             else if (c.cmd === "browser")
                 win.toBrowser();
-            else if (c.cmd === "through")
-                win.through = !!c.on;
             else if (c.cmd === "quit")
                 Qt.quit();
         }
@@ -110,13 +122,13 @@ Window {
     WebEngineView {
         id: view
         anchors.fill: parent
+        anchors.topMargin: strip.height
         // the profile once the prototype is complete: bound in place, instance() ran before
         // storageName was set and handed out an off-the-record profile (no login was ever kept)
         Component.onCompleted: {
             view.profile = proto.instance();
             win.go(win.args[0] || "about:blank");
         }
-        opacity: win.through ? 0.82 : 1
         // a link that wants a new window stays here
         onNewWindowRequested: r => view.url = r.requestedUrl
         onUrlChanged: if (/^https:\/\/(www\.|ipv4\.|ipv6\.)?google\.[a-z.]+\/sorry\//.test(url.toString()))
@@ -130,23 +142,22 @@ Window {
         }
     }
 
-    // the strip: shows when the pointer is near the top
-    HoverHandler {
-        id: hover
-    }
+    // the strip: the page's own buttons; the rest of it is a handle to move the window by
     Rectangle {
         id: strip
         width: parent.width
-        height: 34
-        color: "#ee16141c"
-        opacity: hover.hovered && hover.point.position.y < 60 || stripHover.hovered ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 140
-            }
+        height: view.isFullScreen ? 0 : 34       // a video full screen: the page alone
+        visible: height > 0
+        color: "#16141c"
+        DragHandler {
+            target: null
+            onActiveChanged: if (active)
+                win.startSystemMove()
         }
-        HoverHandler {
-            id: stripHover
+        TapHandler {
+            onDoubleTapped: win.say({
+                    "ev": "fullscreen"
+                })
         }
         Row {
             id: left
@@ -182,90 +193,72 @@ Window {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
+            // with Helium: the page there, logged in (its site goes there from now on);
+            // without: the default browser
             Btn {
-                glyph: "◂"
-                tip: "К краю: влево"
-                onHit: win.say({
-                        "ev": "tuck",
-                        "side": "left"
-                    })
+                visible: win.helium && /^https?:/.test(view.url.toString())
+                glyph: "Войти через Helium"
+                tip: "Открыть здесь же в Helium — с вашими входами. Сайт запомнится."
+                onHit: win.toHelium()
             }
             Btn {
-                glyph: "▴"
-                tip: "К краю: вверх"
-                onHit: win.say({
-                        "ev": "tuck",
-                        "side": "top"
-                    })
-            }
-            Btn {
-                glyph: "▾"
-                tip: "К краю: вниз"
-                onHit: win.say({
-                        "ev": "tuck",
-                        "side": "bottom"
-                    })
-            }
-            Btn {
-                glyph: "▸"
-                tip: "К краю: вправо"
-                onHit: win.say({
-                        "ev": "tuck",
-                        "side": "right"
-                    })
-            }
-            Btn {
-                glyph: "⇢"
-                tip: "Клики сквозь остров (вернуть: Mod+Alt+I)"
-                onHit: win.say({
-                        "ev": "through"
-                    })
-            }
-            Btn {
-                glyph: "⛶"
-                tip: "На весь экран"
-                onHit: win.say({
-                        "ev": "fullscreen"
-                    })
-            }
-            Btn {
+                visible: !win.helium
                 glyph: "↗"
                 tip: "Открыть в браузере"
                 onHit: win.toBrowser()
             }
-            Btn {
-                glyph: "✕"
-                tip: "Закрыть"
-                onHit: {
-                    win.say({
-                        "ev": "closed"
-                    });
-                    Qt.quit();
-                }
-            }
         }
     }
+
+    // the tip of the button under the pointer, under the strip
+    Rectangle {
+        visible: tipText.text !== ""
+        x: Math.max(4, Math.min(win.width - width - 4, win.tipX - width / 2))
+        y: strip.height + 4
+        width: tipText.implicitWidth + 14
+        height: tipText.implicitHeight + 8
+        radius: 6
+        color: "#ee26222f"
+        Text {
+            id: tipText
+            anchors.centerIn: parent
+            text: win.tip
+            color: "#e8e0ff"
+            font.pixelSize: 12
+        }
+    }
+    property string tip: ""
+    property real tipX: 0
 
     component Btn: Rectangle {
         id: b
         property string glyph
         property string tip
         signal hit
-        width: 26
+        width: Math.max(26, label.implicitWidth + 14)
         height: 26
         radius: 7
         color: ma.containsMouse && enabled ? "#33c9b8ff" : "transparent"
         opacity: enabled ? 1 : 0.35
         Text {
+            id: label
             anchors.centerIn: parent
             text: b.glyph
             color: "#e8e0ff"
-            font.pixelSize: 15
+            font.pixelSize: b.glyph.length > 2 ? 12 : 15
         }
         MouseArea {
             id: ma
             anchors.fill: parent
             hoverEnabled: true
+            onContainsMouseChanged: {
+                if (containsMouse) {
+                    win.tip = b.tip;
+                    win.tipX = b.mapToItem(null, b.width / 2, 0).x;
+                } else if (win.tip === b.tip) {
+                    win.tip = "";
+                }
+            }
             onClicked: if (b.enabled)
                 b.hit()
         }

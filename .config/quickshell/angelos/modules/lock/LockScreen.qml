@@ -70,6 +70,25 @@ Item {
         }
     }
 
+    // the notifications that came while locked (Settings → Lock → Notifications): one stack over
+    // every look, under the indicators (top right), on the password's screen; above NGO's
+    // stream chat when it is on (StreamOverlay: bottom right)
+    LockNotifs {
+        visible: root.primary && Config.lock.notifs && !Serp.on && items.length > 0
+        anchors.top: parent.top
+        anchors.right: parent.right
+        // under the look's clock when they would meet (2004: big digits across the top)
+        readonly property rect clockBox: look.item && look.item.clockBox !== undefined ? look.item.clockBox : Qt.rect(0, 0, 0, 0)
+        readonly property bool underClock: clockBox.height > 0 && clockBox.x + clockBox.width > root.width - anchors.rightMargin - width
+        anchors.topMargin: Math.max(Theme.u * (Config.lock.indicators ? 30 : 10), underClock ? clockBox.y + clockBox.height + Theme.u * 6 : 0)
+        anchors.rightMargin: Theme.u * 10
+        width: Theme.u * 150
+        readonly property int chat: root.lockScope.look === "ngo" && Config.lock.stream ? Math.min(Theme.u * 210, root.height * 0.55) + Theme.u * 16 : 0
+        height: Math.max(Theme.u * 30, (chat > 0 ? root.height - chat : root.height * (underClock ? 0.85 : 0.6)) - anchors.topMargin)
+        lockScope: root.lockScope
+        preview: root.preview
+    }
+
     // a screen without the password box: what is typed here goes to the box on the main
     // screen, and a plate says where it is
     Item {

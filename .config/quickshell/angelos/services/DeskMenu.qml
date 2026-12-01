@@ -789,7 +789,8 @@ Singleton {
         case "onTop":
         case "sticky":
             {
-                // Desktop on angel-niri only, floating windows; shading needs niri's title bar
+                // angel-niri, floating windows; shading in Desktop only, with niri's title bar; on
+                // top and on every desk in the scrolling layout too on a newer one (Niri.windowOpacity, 24.11)
                 const field = {
                     "shade": "is_shaded",
                     "onTop": "is_on_top",
@@ -800,7 +801,7 @@ Singleton {
                     "onTop": "on_top",
                     "sticky": "sticky"
                 }[id];
-                if (!Niri.nativeMinimize || !WindowConfig.floatAll || !w.is_floating || (id === "shade" && !w.has_title_bar))
+                if (!Niri.nativeMinimize || !w.is_floating || !(WindowConfig.floatAll || (id !== "shade" && Niri.windowOpacity)) || (id === "shade" && !w.has_title_bar))
                     return null;
                 return with_({
                     "checkable": true,
@@ -966,7 +967,7 @@ Singleton {
         case "barContents":
             return Shell.openSettings("taskbar");
         case "wallpaperPick":
-            return Shell.openSettings("wallpaper");
+            return WallPicker.show(screen);
         case "settings":
             return Shell.openSettings();
         case "displaySettings":

@@ -218,6 +218,8 @@ Singleton {
     Connections {
         target: Shell
         function onResumed() {
+            if (root.night)
+                root.send(false); // recompute the schedule after time spent suspended
             if (root.anySaturation())
                 again.restart();
         }

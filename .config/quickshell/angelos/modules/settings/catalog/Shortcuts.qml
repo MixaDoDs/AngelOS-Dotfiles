@@ -126,6 +126,34 @@ CatPage {
             onEdited: rec.key = text.trim()
         }
     }
+    // services/KeySheet: every shortcut on one sheet, held Win or Win+/
+    CatGroup {
+        name: "keysheet"
+        title: I18n.t("Шпаргалка", "Shortcut sheet")
+        icon: "keyboard"
+        CatToggle {
+            label: I18n.t("Шпаргалка при удержании Win", "Shortcut sheet while Win is held")
+            hint: I18n.t("Зажми Win и подожди — все сочетания текущей темы, отпустишь — исчезнут. Win+/ открывает шпаргалку с поиском.", "Hold Win for a moment: every shortcut of the theme, gone when you let go. Win+/ opens it with a search.")
+            checked: Config.bar.keySheetHold
+            onToggled: c => Config.bar.keySheetHold = c
+        }
+        CatSlider {
+            present: Config.bar.keySheetHold
+            label: I18n.t("Удерживать до шпаргалки", "Hold before the sheet")
+            from: 400
+            to: 2000
+            stepSize: 100
+            value: Config.bar.keySheetHoldMs
+            suffix: I18n.t(" мс", " ms")
+            onReleased: v => Config.bar.keySheetHoldMs = v
+        }
+        CatButton {
+            label: I18n.t("Win+/ — шпаргалка с поиском", "Win+/ — the sheet with a search")
+            text: I18n.t("Показать", "Show")
+            icon: "keyboard"
+            onClicked: KeySheet.toggle()
+        }
+    }
     CatGroup {
         name: "new-shortcut"
         title: I18n.t("Новое сочетание", "New shortcut")

@@ -250,9 +250,29 @@ CatPage {
         }
         CatToggle {
             label: I18n.t("Ссылки — в мини-браузер", "Links into the mini browser")
-            hint: I18n.t("Ссылки открываются в маленьком окне в углу, а не в браузере. Win+Alt+I — клики сквозь него.", "Links open in a small corner window instead of the browser. Win+Alt+I clicks through it.")
+            hint: I18n.t("Ссылки открываются в маленьком окне в углу, а не в браузере. Win+Alt+I — спрятать и вернуть.", "Links open in a small corner window instead of the browser. Win+Alt+I puts it away and back.")
             checked: Config.island.enabled
             onToggled: v => Config.island.enabled = v
+        }
+        // the sites the island's "Log in with Helium" kept: their links open in Helium's own window
+        CatRepeat {
+            model: Config.island.enabled ? Config.island.helium || [] : []
+            delegate: Component {
+                CatCustom {
+                    id: siteRow
+                    required property var modelData
+                    label: modelData
+                    hint: I18n.t("открывается в мини-браузере через Helium, с вашими входами", "opens in the mini browser through Helium, logged in")
+                    CatBox {
+                        PxButton {
+                            compact: true
+                            icon: "close"
+                            text: I18n.t("Забыть", "Forget")
+                            onClicked: Island.forgetSite(siteRow.modelData)
+                        }
+                    }
+                }
+            }
         }
         CatToggle {
             label: I18n.t("Кнопка «Найти картинкой»", "“Search the picture” button")
@@ -350,6 +370,39 @@ CatPage {
                     }))
             currentValue: Config.capture.recordFps
             onActivated: v => Config.capture.recordFps = v
+        }
+        // services/Capture + extras/cam-bubble: the webcam's bubble inside the recorded region
+        CatToggle {
+            label: I18n.t("Вебкамера в записи", "Webcam in the recording")
+            hint: I18n.t("Пузырь с камерой внутри записываемой области, пока идёт запись. Тяни — двигать, колесо — размер. На стримовом экране при эфире OBS не появляется", "A camera bubble inside the recorded area while recording. Drag to move, wheel to size. Never on a streamed screen while OBS is on air")
+            checked: Config.capture.recordCam
+            onToggled: v => Config.capture.recordCam = v
+        }
+        CatChoice {
+            present: Config.capture.recordCam
+            label: I18n.t("Форма камеры", "Camera shape")
+            model: [
+                {
+                    "label": I18n.t("Круг", "Circle"),
+                    "value": "circle"
+                },
+                {
+                    "label": I18n.t("Квадрат", "Square"),
+                    "value": "square"
+                },
+                {
+                    "label": "16:9",
+                    "value": "wide"
+                }
+            ]
+            currentValue: Config.capture.camShape
+            onActivated: v => Config.capture.camShape = v
+        }
+        CatToggle {
+            present: Config.capture.recordCam
+            label: I18n.t("Зеркалить камеру", "Mirror the camera")
+            checked: Config.capture.camMirror
+            onToggled: v => Config.capture.camMirror = v
         }
         // services/Capture: gpu-screen-recorder's replay buffer
         CatToggle {

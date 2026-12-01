@@ -34,6 +34,18 @@ Scope {
     // on by then; again and again it waits longer (2× each time, up to 30 s) until one stays.
     property bool rebuilding: false
     property int revivals: 0
+    function rebuildWindow() {
+        rebuilding = true;
+        Qt.callLater(() => rebuilding = false);
+    }
+    Connections {
+        target: Happiness
+        function onDirectingChanged() {
+            // Recreate the normal corner panel after its fullscreen scene geometry.
+            if (!Happiness.directing && loader.item)
+                root.rebuildWindow();
+        }
+    }
     Timer {
         id: revive
         interval: Math.min(30000, 400 * Math.pow(2, root.revivals))
@@ -41,8 +53,7 @@ Scope {
             if (!loader.active || !loader.item || loader.item.visible)
                 return;
             root.revivals++;
-            root.rebuilding = true;
-            Qt.callLater(() => root.rebuilding = false);
+            root.rebuildWindow();
         }
     }
 
@@ -74,18 +85,20 @@ Scope {
             // screen's bottom edge when the bar is at the top or a side)
             readonly property bool streamer: Angel.streamer
             readonly property bool atLeft: streamer && Config.stream.streamerSide === "left"
+            readonly property bool happinessFocus: Happiness.directing && !streamer
             anchors {
                 bottom: !win.perched
-                top: win.perched
+                top: win.perched || win.happinessFocus
                 right: !win.atLeft && !win.perched
-                left: win.atLeft || win.perched
+                left: win.atLeft || win.perched || win.happinessFocus
             }
             // an auto-hiding taskbar keeps no zone of its own: she would sit where it slides
             // up and cover its buttons (#51), so its height stays free under her
             readonly property bool overHiddenBar: BarLayout.edge === "bottom" && Config.bar.autoHide && !GoldenGate.on && (!Config.bar.screens || Config.bar.screens.length === 0 || Config.bar.screens.includes(screen.name))
+            readonly property real helperBottom: (streamer ? 0 : Theme.u * 4) + (overHiddenBar ? Theme.barHeight : 0)
             margins {
-                bottom: (win.streamer ? 0 : Theme.u * 4) + (win.overHiddenBar ? Theme.barHeight : 0)
-                right: win.atLeft ? 0 : Theme.u * 6
+                bottom: win.happinessFocus ? 0 : win.helperBottom
+                right: win.atLeft || win.happinessFocus ? 0 : Theme.u * 6
                 left: win.perched ? win.perchLeft : win.atLeft ? Theme.u * 6 : 0
                 top: win.perched ? win.perchTop : 0
             }
@@ -119,14 +132,21 @@ Scope {
                 }
             }
             // the window's left edge on its screen (her gaze measures from it)
-            readonly property real screenLeft: perched ? perchLeft : atLeft ? Theme.u * 6 : screen.width - Theme.u * 6 - width
-            exclusionMode: win.perched ? ExclusionMode.Ignore : ExclusionMode.Normal
+            readonly property real screenLeft: happinessFocus ? 0 : perched ? perchLeft : atLeft ? Theme.u * 6 : screen.width - margins.right - width
+            exclusionMode: win.perched || win.happinessFocus ? ExclusionMode.Ignore : ExclusionMode.Normal
             exclusiveZone: 0
             color: "transparent"
             readonly property real availableWidth: Math.max(1, screen.width - Theme.u * 12)
+            readonly property real happinessInset: !happinessFocus ? 0
+                : Math.round(Theme.u * 6 * (1 - Happiness.zoom) + (width - sprite.width) * 0.5 * Happiness.zoom)
+            readonly property real happinessLift: happinessFocus ? helperBottom + screen.height * 0.105 * Happiness.zoom : 0
+            function happinessScale(artHeight, normalPx) {
+                const nearPx = Math.max(normalPx, screen.height * 0.6 / Math.max(1, artHeight));
+                return normalPx + (nearPx - normalPx) * Happiness.zoom;
+            }
             readonly property real spritePadding: Math.min(Theme.u * 12, availableWidth / 4)
             readonly property real maxSpriteWidth: Math.max(1, Math.floor(availableWidth - spritePadding))
-            readonly property real maxSpriteHeight: Math.max(1, Math.floor(screen.height * 0.55))
+            readonly property real maxSpriteHeight: Math.max(1, Math.floor(screen.height * (happinessFocus ? 0.65 : 0.55)))
             implicitWidth: Math.min(availableWidth, Math.max(Theme.u * 160, sprite.width + spritePadding))
             // room above her for the one coming down from the sky, or while she is held
             readonly property int headroom: (Angel.transition ? Theme.u * 70 : grab.held ? Theme.u * 30 : Novel.wantsClick ? Theme.u * 16 : 0) + liftRoom
@@ -142,7 +162,7 @@ Scope {
             property real keptHeight: 0
             implicitHeight: Math.max(restHeight, body.height + headroom, keptHeight)
             // on stream over fullscreen games too, as OBS sees the screen
-            WlrLayershell.layer: win.streamer ? WlrLayer.Overlay : WlrLayer.Top
+            WlrLayershell.layer: win.streamer || win.happinessFocus ? WlrLayer.Overlay : WlrLayer.Top
             WlrLayershell.namespace: "angelos-angel"
             WlrLayershell.keyboardFocus: Angel.menuOpen && ["ask", "assistant"].includes(Angel.menuMode) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             // the bubble's own `visible` follows the window's: the mask uses the state
@@ -337,8 +357,10 @@ Scope {
                 return Angel.transition === "toHell" ? (1 - q) * h * 1.2 : -(1 - q) * Theme.u * 70;
             }
             // where the sprite is: held by the pointer, springing back, or falling from the throw
-            readonly property real offX: Angel.transition ? (Angel.thrown && Angel.swap < 0.5 ? Angel.throwX : 0) : grab.dx
-            readonly property real offY: Angel.transition ? swapY : grab.dy
+            readonly property real offX: Happiness.phase === "depart" ? Happiness.swipeX
+                                         : Angel.transition ? (Angel.thrown && Angel.swap < 0.5 ? Angel.throwX : 0) : grab.dx
+            readonly property real offY: Happiness.phase === "depart" ? Happiness.swipeY
+                                         : Angel.transition ? swapY : grab.dy
             // the angel coming back: from halfway through the swap, and a moment after
             property bool afterglow: false
             property string lastTransition: ""
@@ -371,6 +393,7 @@ Scope {
                     }
                 }
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: win.happinessLift
                 width: parent.width
                 height: angel.height + (win.bubbleOn ? bubble.height + Theme.u * 2 + win.liftRoom : 0) + Theme.u * 4
 
@@ -379,10 +402,11 @@ Scope {
                     id: bubble
                     visible: win.bubbleOn
                     anchors.right: win.atLeft ? undefined : parent.right
+                    anchors.rightMargin: win.happinessFocus ? Math.max(0, win.happinessInset + (angel.width - width) / 2) : 0
                     anchors.left: win.atLeft ? parent.left : undefined
                     anchors.bottom: angel.top
                     anchors.bottomMargin: Theme.u * 2 + win.liftRoom
-                    width: Theme.u * 150
+                    width: win.happinessFocus ? Math.min(win.width * 0.83, Theme.u * 250) : Theme.u * 150
                     height: bubbleCol.implicitHeight + Theme.u * 8
                     // in hell the bubble is the circle's: its plate, its bone text, its buttons
                     hell: Angel.demon
@@ -474,6 +498,15 @@ Scope {
                                 icon: "bot"
                                 text: Angel.assistant && Angel.assistant.helperTitle || I18n.t("AI-помощник", "AI assistant")
                                 onClicked: Angel.openMenu("assistant")
+                            }
+                            PxButton {
+                                hell: Angel.demon
+                                visible: !Angel.demon && !Happiness.playing
+                                compact: true
+                                icon: "heart"
+                                text: "Happiness"
+                                enabled: Happiness.eligible
+                                onClicked: Happiness.invite()
                             }
                             PxButton {
                                 hell: Angel.demon
@@ -764,6 +797,7 @@ Scope {
                 Item {
                     id: angel
                     anchors.right: win.atLeft ? undefined : parent.right
+                    anchors.rightMargin: win.happinessInset
                     anchors.left: win.atLeft ? parent.left : undefined
                     anchors.bottom: parent.bottom
                     width: sprite.width
@@ -784,9 +818,10 @@ Scope {
                     // over the bar)
                     Item {
                         id: stage
-                        readonly property bool moving: !!Angel.transition || grab.held
+                        readonly property bool moving: !!Angel.transition || grab.held || Happiness.phase === "depart"
                         anchors.bottom: parent.bottom
                         anchors.right: win.atLeft ? undefined : parent.right
+                        anchors.rightMargin: moving ? -win.happinessInset : 0
                         anchors.left: win.atLeft ? parent.left : undefined
                         width: moving ? win.width : parent.width
                         height: parent.height + win.headroom
@@ -878,7 +913,7 @@ Scope {
                         // she blinks and talks (sprites/, SpriteRig)
                         SpriteRig {
                             id: sprite
-                            x: (win.atLeft ? 0 : stage.width - width) + win.offX
+                            x: (win.atLeft ? 0 : stage.width - width - (stage.moving ? win.happinessInset : 0)) + win.offX
                             // + 0.02: at a fractional size a screen pixel centred right on an art-pixel edge picked
                             // its row by float error, so one row (above the bow) flickered while bobbing (#85)
                             y: stage.height - angel.height + Theme.u * 2 + (stage.moving ? 0 : (win.streamer ? -win.voiceLift : win.bob * Math.max(1, Theme.u / 2)) + win.nod * Math.max(1, Math.round(win.artPx))) + win.offY + 0.02
@@ -919,7 +954,7 @@ Scope {
                             skin: !win.demonArt ? "" : GameDebug.skin === "-" ? "" : GameDebug.skin || (Story.inHell ? HellLook.circle : "")
                             // At Theme.u=2, the 236px circle body is ~271px at 115%.
                             // Bound the whole rig, including wings, without changing the saved zoom.
-                            px: ready ? Math.min(win.streamer ? win.streamPx(rig.size[1]) : Math.max(1, Theme.u / 2) * win.zoom,
+                            px: ready ? Math.min(win.streamer ? win.streamPx(rig.size[1]) : win.happinessScale(rig.size[1], Math.max(1, Theme.u / 2) * win.zoom),
                                                  win.maxSpriteWidth / Math.max(1, rig.size[0]),
                                                  win.maxSpriteHeight / Math.max(1, rig.size[1]))
                                       : Math.max(1, Theme.u / 2) * win.zoom
@@ -934,7 +969,7 @@ Scope {
                                 visible: !sprite.ready
                                 bitmap: sprite.ready ? null : win.frame
                                 pixel: win.mini ? Theme.u * 2 : Math.max(2, Math.round(Theme.u * 1.5))
-                                exactPixel: Math.min(win.streamer ? win.streamPx(win.frame.length) : pixel * win.zoom,
+                                exactPixel: Math.min(win.streamer ? win.streamPx(win.frame.length) : win.happinessScale(win.frame.length, pixel * win.zoom),
                                                      win.maxSpriteWidth / Math.max(1, win.frame.reduce((w, row) => Math.max(w, row.length), 0)),
                                                      win.maxSpriteHeight / Math.max(1, win.frame.length))
                                 // the mini ones: the colours they had, from the theme
@@ -1023,7 +1058,7 @@ Scope {
                     MouseArea {
                         id: grab
                         anchors.fill: parent
-                        enabled: !Angel.transition
+                        enabled: !Angel.transition && Happiness.phase !== "approach" && Happiness.phase !== "depart"
                         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                         property bool dragging: false
                         readonly property bool held: dragging || spring.running
@@ -1097,8 +1132,10 @@ Scope {
                         readonly property real deep: sprite.height * 0.55
 
                         property bool unperched: false
+                        property bool happinessGesture: false
                         onPressed: m => {
                             unperched = false;
+                            happinessGesture = Happiness.phase === "armed";
                             spring.stop();
                             start = Qt.point(m.x, m.y);
                             dragging = false;
@@ -1122,7 +1159,8 @@ Scope {
                                     return;
                                 }
                                 dragging = true;
-                                Angel.grabbed();
+                                if (!happinessGesture)
+                                    Angel.grabbed();
                             }
                             const now = Date.now();
                             if (now > lastT) {
@@ -1130,13 +1168,20 @@ Scope {
                                 lastY = m.y;
                                 lastT = now;
                             }
-                            dx = win.atLeft ? Math.max(-Theme.u * 4, Math.min(win.width - sprite.width, m.x - start.x)) : Math.max(-(win.width - sprite.width), Math.min(Theme.u * 4, m.x - start.x));
-                            dy = Math.max(-Theme.u * 26, m.y - start.y);
+                            if (happinessGesture) {
+                                dx = Math.max(-Theme.u * 26, Math.min(sprite.width, m.x - start.x));
+                                dy = Math.max(-Theme.u * 15, Math.min(Theme.u * 15, (m.y - start.y) * 0.25));
+                            } else {
+                                dx = win.atLeft ? Math.max(-Theme.u * 4, Math.min(win.width - sprite.width, m.x - start.x)) : Math.max(-(win.width - sprite.width), Math.min(Theme.u * 4, m.x - start.x));
+                                dy = Math.max(-Theme.u * 26, m.y - start.y);
+                            }
                         }
-                        onReleased: {
+                        onReleased: m => {
                             if (unperched)
                                 return;
                             if (!dragging) {
+                                if (happinessGesture)
+                                    return;
                                 // the novel waits for this click ("?" over her): its question comes
                                 if (!Angel.menuOpen && Novel.click())
                                     return;
@@ -1144,6 +1189,13 @@ Scope {
                                     Angel.hush();
                                 else
                                     Angel.openMenu("main");
+                                return;
+                            }
+                            if (happinessGesture) {
+                                const entered = Happiness.release(m.x - start.x, m.y - start.y, dx, dy);
+                                dragging = false;
+                                if (!entered)
+                                    spring.start();
                                 return;
                             }
                             dragging = false;

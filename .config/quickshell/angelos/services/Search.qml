@@ -172,6 +172,14 @@ Singleton {
                 "run": b.run
             });
         }
+        if (PhoneLink.wanted)
+            out.push({
+                "id": "act:phonelink",
+                "title": I18n.t("Телефон — уведомления, сообщения, экран", "Phone: notifications, messages, screen"),
+                "icon": "phone",
+                "key": "",
+                "run": () => PhoneLink.show()
+            });
         out.push({
             "id": "act:tour",
             "title": I18n.t("Как тут всё устроено — тур", "How it all works: the tour"),

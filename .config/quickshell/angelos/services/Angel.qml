@@ -180,8 +180,8 @@ Singleton {
         }
     }
 
-    function say(msg, acts, ms, silent) {
-        if (!shown || !msg)
+    function say(msg, acts, ms, silent, happinessLine) {
+        if (!shown || !msg || Happiness.directing && !happinessLine)
             return;
         // a game fills her screen: nobody reads or hears her, let the line go
         if (Shell.gaming && Shell.fullscreenOn(screenName))
@@ -194,8 +194,12 @@ Singleton {
         said(msg);
         menuOpen = false;
         talking = true;
-        quiet.interval = ms || Math.max(6000, msg.length * 80);
-        quiet.restart();
+        if (ms === -1)
+            quiet.stop();
+        else {
+            quiet.interval = ms || Math.max(6000, msg.length * 80);
+            quiet.restart();
+        }
         if (!silent)
             Sounds.play(demon ? "demon" : "angel");
     }
@@ -217,6 +221,8 @@ Singleton {
         hiddenUntil = Date.now() + minutes * 60000;
     }
     function openMenu(mode) {
+        if (Happiness.directing)
+            Happiness.leave();
         Achievements.note("angel.menu", demon ? "demon" : "angel");
         now = Date.now();
         talking = false;

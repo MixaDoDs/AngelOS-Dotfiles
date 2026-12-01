@@ -24,7 +24,8 @@ Column {
             "text": "type",
             "sticker": "heart",
             "hide": "eye",
-            "crop": "scissors"
+            "crop": "scissors",
+            "frame": "sparkles"
         })
 
     Repeater {

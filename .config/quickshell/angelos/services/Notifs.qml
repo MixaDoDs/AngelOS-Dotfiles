@@ -167,6 +167,45 @@ Singleton {
         history = history.filter(h => h.hid !== id);
         save();
     }
+
+    // ---- the lock screen's stack (modules/lock/LockNotifs) ----
+    // a history entry's live notification while its app keeps it (hid → Notification): "Open"
+    // invokes the app's own action (Telegram opens the chat), not just its window
+    property var live: ({})
+    // the entry picked on the lock screen: opened once the screen is unlocked (as an iPhone does)
+    property var afterUnlock: null
+    function openEntry(h) {
+        if (!h)
+            return;
+        const n = live[h.hid];
+        if (n && n.tracked) {
+            open(n);
+            return;
+        }
+        const w = appWindow({
+            "appName": h.appName,
+            "summary": h.summary
+        });
+        if (w)
+            Niri.focusWindow(w.id);
+    }
+    Connections {
+        target: Shell
+        function onLockedChanged() {
+            if (Shell.locked || !root.afterUnlock)
+                return;
+            const h = root.afterUnlock;
+            root.afterUnlock = null;
+            // after the unlock's own goodbye has begun: the window comes up over the desktop
+            Qt.callLater(root.openEntry, h);
+        }
+        // a pick in the preview opens nothing: the preview has no unlock, and a later real one
+        // must not open what was tried there
+        function onLockPreviewChanged() {
+            if (!Shell.lockPreview && !Shell.locked)
+                root.afterUnlock = null;
+        }
+    }
     function save() {
         saveTimer.restart();
     }
@@ -232,6 +271,14 @@ Singleton {
             if (!n.transient) {
                 root.history = [entry].concat(root.history).slice(0, 80);
                 root.save();
+                const l = Object.assign({}, root.live);
+                l[entry.hid] = n;
+                root.live = l;
+                n.closed.connect(() => {
+                    const k = Object.assign({}, root.live);
+                    delete k[entry.hid];
+                    root.live = k;
+                });
             }
             const dnd = Config.notifications.dnd && n.urgency !== NotificationUrgency.Critical;
             const hush = root.privateOnAir(n);

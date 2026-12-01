@@ -44,7 +44,7 @@ Item {
     property real aspect: 0                  // the crop's width / height, 0: free
     readonly property var inks: ["#ff3b5c", "#ff9f1c", "#ffd23f", "#3ddc84", "#3fa9ff", "#a259ff", "#ff6ec7", "#ffffff", "#111111"]
     readonly property var stickers: ["heart", "star", "sparkle", "sparkleStar", "fire", "skull", "ghost", "check", "close", "warn", "eye", "pentagram", "bot", "spider", "pin", "bell"]
-    readonly property var tools: [["select", "cursor", I18n.t("Выбор", "Select"), "V"], ["pen", "pen", I18n.t("Перо", "Pen"), "P"], ["marker", "drop", I18n.t("Маркер", "Marker"), "M"], ["line", "minus", I18n.t("Линия", "Line"), "L"], ["arrow", "arrowRight", I18n.t("Стрелка", "Arrow"), "A"], ["rect", "window", I18n.t("Рамка", "Box"), "R"], ["ellipse", "cd", I18n.t("Овал", "Oval"), "E"], ["num", "note", I18n.t("Номер", "Number"), "N"], ["text", "keyboard", I18n.t("Текст", "Text"), "T"], ["sticker", "heart", I18n.t("Наклейка", "Sticker"), "S"], ["hide", "eye", I18n.t("Скрыть", "Hide"), "H"], ["crop", "grid", I18n.t("Обрезать", "Crop"), "C"]]
+    readonly property var tools: [["select", "cursor", I18n.t("Выбор", "Select"), "V"], ["pen", "pen", I18n.t("Перо", "Pen"), "P"], ["marker", "drop", I18n.t("Маркер", "Marker"), "M"], ["line", "minus", I18n.t("Линия", "Line"), "L"], ["arrow", "arrowRight", I18n.t("Стрелка", "Arrow"), "A"], ["rect", "window", I18n.t("Рамка", "Box"), "R"], ["ellipse", "cd", I18n.t("Овал", "Oval"), "E"], ["num", "note", I18n.t("Номер", "Number"), "N"], ["text", "keyboard", I18n.t("Текст", "Text"), "T"], ["sticker", "heart", I18n.t("Наклейка", "Sticker"), "S"], ["hide", "eye", I18n.t("Скрыть", "Hide"), "H"], ["crop", "grid", I18n.t("Обрезать", "Crop"), "C"], ["frame", "image", I18n.t("Оформить", "Beautify"), "F"]]
     // the sizes in the picture's pixels: a 4K shot gets thicker lines than a small one
     readonly property int unit: Math.max(1, Math.round(Math.max(paper.width, paper.height) / 1400))
     readonly property real lineW: [2, 4, 7, 11, 16][level] * unit
@@ -250,6 +250,14 @@ Item {
             ed.say(toFolder ? I18n.t("Сохранено в папку снимков", "Saved into the screenshots folder") : I18n.t("Сохранено", "Saved"));
         });
     }
+    // the picture as it is now, over the windows (services/ShotPins)
+    function pin() {
+        if (!busy)
+            flatten(f => {
+                ShotPins.pin(f, ed.host && ed.host.screen ? ed.host.screen.name : "");
+                ed.say(I18n.t("Закреплено поверх окон", "Pinned over the windows"));
+            });
+    }
     // under the shot's own name (not the step's 1792…-3.png): that is the name the phone gets
     function share() {
         if (!busy)
@@ -267,8 +275,120 @@ Item {
             crop = Marks.fitAspect(paper.width, paper.height, aspect);
         else {
             crop = null;
-            lastTool = tool;
+            if (tool !== "frame")
+                lastTool = tool;
         }
+        frameSrc = "";
+        framePrev = "";
+        if (tool === "frame")
+            flatten(f => {
+                ed.frameSrc = f;
+                ed.renderFrame();
+            });
+    }
+
+    // ---- Beautify (the "frame" tool): the picture dressed for sharing — a background, room,
+    // round corners, a shadow, a social ratio (scripts/shot_edit.py frame). The preview is the
+    // same script on a small copy, so what is shown is what comes out; Apply is a step (Ctrl+Z).
+    property string frameSrc: ""             // the flattened picture the frame goes round
+    property string framePrev: ""            // its quick preview (a file of the runtime dir)
+    property bool frameAgain: false
+    property bool frameRunning: false
+    property int framePreset: 0
+    property real framePad: 0.08
+    property int frameRound: 2
+    property bool frameShadow: true
+    property int frameDir: 90                // degrees the shadow falls to
+    property real frameDist: 0.5
+    property string frameRatio: "auto"
+    // the current wallpaper's picture (the screen the editor is on), for «Обои»
+    function wallFile() {
+        const sc = host && host.screen ? host.screen.name : Niri.focusedOutput;
+        const ws = Niri.activeWorkspace(sc);
+        return Wallpapers.still(Wallpapers.resolve(sc, ws ? ws.idx : 1), new Date()) || "";
+    }
+    readonly property var framePresets: [
+        {"name": I18n.t("Тема", "Theme"), "style": "pixel", "bg": {"kind": "dither", "a": String(Theme.sunken), "b": String(Theme.accent), "angle": 135}, "edge": String(Theme.text)},
+        {"name": I18n.t("Рай", "Heaven"), "style": "pixel", "bg": {"kind": "dither", "a": "#8ec5ff", "b": "#fff4d6", "angle": 90}, "edge": "#ffffff"},
+        {"name": I18n.t("Ад", "Hell"), "style": "pixel", "bg": {"kind": "dither", "a": "#1a0004", "b": "#c4122f", "angle": 90}, "edge": "#ff9f1c"},
+        {"name": I18n.t("Ночь", "Night"), "style": "pixel", "bg": {"kind": "dither", "a": "#0b0b2a", "b": "#6b3fa0", "angle": 135}, "edge": "#ffd23f"},
+        {"name": I18n.t("Обои", "Wallpaper"), "style": "pixel", "bg": {"kind": "wall", "a": "#202020"}, "edge": "#ffffff"},
+        {"name": I18n.t("Закат", "Sunset"), "style": "smooth", "bg": {"kind": "gradient", "a": "#ff7e5f", "b": "#feb47b", "angle": 135}},
+        {"name": I18n.t("Океан", "Ocean"), "style": "smooth", "bg": {"kind": "gradient", "a": "#2193b0", "b": "#6dd5ed", "angle": 135}},
+        {"name": I18n.t("Мята", "Mint"), "style": "smooth", "bg": {"kind": "gradient", "a": "#56ab2f", "b": "#d4fc79", "angle": 135}},
+        {"name": I18n.t("Графит", "Graphite"), "style": "smooth", "bg": {"kind": "gradient", "a": "#232526", "b": "#545a5e", "angle": 135}},
+        {"name": I18n.t("Обои мягко", "Soft wallpaper"), "style": "smooth", "bg": {"kind": "wall", "a": "#202020"}},
+        {"name": I18n.t("Прозрачный", "Clear"), "style": "smooth", "bg": {"kind": "none"}}
+    ]
+    function frameSpec(preview) {
+        const p = framePresets[framePreset] || framePresets[0];
+        const bg = Object.assign({}, p.bg);
+        if (bg.kind === "wall")
+            bg.wall = wallFile();
+        return JSON.stringify({
+            "style": p.style,
+            "bg": bg,
+            "edge": p.edge || "",
+            "pad": framePad,
+            "round": frameRound,
+            "shadow": {
+                "on": frameShadow,
+                "dir": frameDir,
+                "dist": frameDist
+            },
+            "ratio": frameRatio,
+            "preview": preview || 0
+        });
+    }
+    function renderFrame() {
+        if (tool !== "frame" || !frameSrc)
+            return;
+        if (frameRunning) {
+            frameAgain = true;
+            return;
+        }
+        frameRunning = true;
+        const src = frameSrc;
+        ShotEdit.run(src, "frame", frameSpec(1100), out => {
+            ed.frameRunning = false;
+            const old = ed.framePrev;
+            if (out && ed.tool === "frame" && ed.frameSrc === src)
+                ed.framePrev = out;
+            else if (out)
+                Quickshell.execDetached(["rm", "-f", "--", out]);
+            if (old && old !== ed.framePrev)
+                Quickshell.execDetached(["rm", "-f", "--", old]);
+            if (ed.frameAgain) {
+                ed.frameAgain = false;
+                ed.renderFrame();
+            }
+        });
+    }
+    Timer {
+        id: frameLater
+        interval: 120
+        onTriggered: ed.renderFrame()
+    }
+    onFramePresetChanged: frameLater.restart()
+    onFramePadChanged: frameLater.restart()
+    onFrameRoundChanged: frameLater.restart()
+    onFrameShadowChanged: frameLater.restart()
+    onFrameDirChanged: frameLater.restart()
+    onFrameDistChanged: frameLater.restart()
+    onFrameRatioChanged: frameLater.restart()
+    function applyFrame() {
+        if (busy || !frameSrc)
+            return;
+        const src = frameSrc, spec = frameSpec(0);
+        busy = true;
+        ShotEdit.run(src, "frame", spec, out => {
+            ed.busy = false;
+            if (!out)
+                return ed.say(ShotEdit.error || I18n.t("Не получилось", "Did not work"));
+            ed.tool = ed.lastTool;
+            ed.change(out, []);
+            ed.fit();
+        });
     }
     function setAspect(a) {
         aspect = a;
@@ -338,7 +458,7 @@ Item {
             hideBox = null;
             return;
         }
-        if (tool === "crop")
+        if (tool === "crop" || tool === "frame")
             return tool = lastTool;
         selected = -1;
     }
@@ -540,7 +660,7 @@ Item {
     }
     Key {
         sequences: ["Return", "Enter"]
-        onActivated: ed.tool === "crop" ? ed.applyCrop() : ed.copy()
+        onActivated: ed.tool === "crop" ? ed.applyCrop() : ed.tool === "frame" ? ed.applyFrame() : ed.copy()
     }
     Key {
         sequence: "Escape"
@@ -593,7 +713,8 @@ Item {
                     "T": "Е",
                     "S": "Ы",
                     "H": "Р",
-                    "C": "С"
+                    "C": "С",
+                    "F": "А"
                 })[modelData[3]]
             Key {
                 sequences: [tk.modelData[3], tk.ru]
@@ -703,6 +824,14 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.u * 2
                     PxButton {
+                        objectName: "editor-pin"
+                        compact: true
+                        icon: "pin"
+                        text: I18n.t("Закрепить", "Pin")
+                        enabled: !ed.busy
+                        onClicked: ed.pin()
+                    }
+                    PxButton {
                         visible: Config.quickshare.enabled
                         compact: true
                         icon: "plane"
@@ -772,7 +901,7 @@ Item {
                 }
                 // colours: every drawing tool (and a selected mark)
                 Flow {
-                    visible: ["hide", "crop", "sticker"].indexOf(ed.tool) < 0
+                    visible: ["hide", "crop", "sticker", "frame"].indexOf(ed.tool) < 0
                     width: parent.width
                     spacing: Theme.u * 2
                     Repeater {
@@ -800,7 +929,7 @@ Item {
                 }
                 // size: five dots (the wheel and [ ] too)
                 Row {
-                    visible: ["hide", "crop"].indexOf(ed.tool) < 0
+                    visible: ["hide", "crop", "frame"].indexOf(ed.tool) < 0
                     spacing: Theme.u * 2
                     Repeater {
                         model: 5
@@ -944,6 +1073,180 @@ Item {
                         onClicked: ed.tool = ed.lastTool
                     }
                 }
+                // ---- Beautify: presets (pixel ones, then smooth ones), room, corners, shadow, ratio
+                Grid {
+                    visible: ed.tool === "frame"
+                    columns: 2
+                    spacing: Theme.u * 2
+                    Repeater {
+                        model: ed.framePresets
+                        Rectangle {
+                            id: fp
+                            required property var modelData
+                            required property int index
+                            readonly property bool on: ed.framePreset === index
+                            width: (side.width - Theme.u * 2) / 2
+                            height: Theme.u * 14
+                            color: on ? Qt.alpha(Theme.accent, 0.3) : Theme.sunken
+                            border.width: 1
+                            border.color: on ? Theme.accent : Theme.edge
+                            // the two colours side by side (a picture-less hint of the background)
+                            Row {
+                                x: Theme.u * 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                Rectangle {
+                                    width: Theme.u * 4
+                                    height: Theme.u * 8
+                                    color: fp.modelData.bg.kind === "none" ? "transparent" : fp.modelData.bg.kind === "wall" ? Theme.face : fp.modelData.bg.a
+                                    border.width: fp.modelData.bg.kind === "none" || fp.modelData.bg.kind === "wall" ? 1 : 0
+                                    border.color: Theme.edge
+                                }
+                                Rectangle {
+                                    width: Theme.u * 4
+                                    height: Theme.u * 8
+                                    color: fp.modelData.bg.kind === "none" ? "transparent" : fp.modelData.bg.kind === "wall" ? Theme.sunken : (fp.modelData.bg.b || fp.modelData.bg.a)
+                                    border.width: fp.modelData.bg.kind === "none" || fp.modelData.bg.kind === "wall" ? 1 : 0
+                                    border.color: Theme.edge
+                                    PxIcon {
+                                        visible: fp.modelData.bg.kind === "wall"
+                                        anchors.centerIn: parent
+                                        name: "image"
+                                        pixel: 1
+                                    }
+                                }
+                            }
+                            PxText {
+                                x: Theme.u * 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - x - Theme.u
+                                elide: Text.ElideRight
+                                kind: "tiny"
+                                text: fp.modelData.name + (fp.modelData.style === "pixel" ? " ▦" : "")
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ed.framePreset = fp.index
+                            }
+                        }
+                    }
+                }
+                Column {
+                    visible: ed.tool === "frame"
+                    width: parent.width
+                    spacing: Theme.u
+                    PxText {
+                        kind: "tiny"
+                        text: I18n.t("Поля", "Padding")
+                    }
+                    PxSlider {
+                        width: parent.width
+                        from: 0
+                        to: 0.25
+                        stepSize: 0.01
+                        value: ed.framePad
+                        valueScale: 100
+                        suffix: "%"
+                        onMoved: v => ed.framePad = v
+                    }
+                    PxText {
+                        kind: "tiny"
+                        text: I18n.t("Скругление", "Corners")
+                    }
+                    PxSlider {
+                        width: parent.width
+                        from: 0
+                        to: 4
+                        stepSize: 1
+                        value: ed.frameRound
+                        onMoved: v => ed.frameRound = Math.round(v)
+                    }
+                    PxCheck {
+                        text: I18n.t("Тень", "Shadow")
+                        checked: ed.frameShadow
+                        onToggled: c => ed.frameShadow = c
+                    }
+                    // where the shadow falls: eight ways round a square (a dial, in pixels)
+                    Row {
+                        visible: ed.frameShadow
+                        spacing: Theme.u * 3
+                        Grid {
+                            columns: 3
+                            spacing: 1
+                            Repeater {
+                                model: [225, 270, 315, 180, -1, 0, 135, 90, 45]
+                                Rectangle {
+                                    id: dirCell
+                                    required property int modelData
+                                    width: Theme.u * 7
+                                    height: width
+                                    color: modelData < 0 ? Theme.face : ed.frameDir === modelData ? Theme.accent : Theme.sunken
+                                    border.width: 1
+                                    border.color: Theme.edge
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: dirCell.modelData >= 0
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ed.frameDir = dirCell.modelData
+                                    }
+                                }
+                            }
+                        }
+                        Column {
+                            width: side.width - Theme.u * 24
+                            spacing: Theme.u
+                            PxText {
+                                kind: "tiny"
+                                text: I18n.t("Дальность", "Distance")
+                            }
+                            PxSlider {
+                                width: parent.width
+                                from: 0
+                                to: 1
+                                stepSize: 0.05
+                                value: ed.frameDist
+                                showValue: false
+                                onMoved: v => ed.frameDist = v
+                            }
+                        }
+                    }
+                    PxText {
+                        kind: "tiny"
+                        text: I18n.t("Пропорции", "Ratio")
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: Theme.u * 2
+                        Repeater {
+                            model: [["auto", I18n.t("Как есть", "As is")], ["16:9", "16:9"], ["1:1", "1:1"], ["4:5", "4:5"], ["9:16", "9:16"], ["4:3", "4:3"]]
+                            PxButton {
+                                required property var modelData
+                                compact: true
+                                text: modelData[1]
+                                checked: ed.frameRatio === modelData[0]
+                                onClicked: ed.frameRatio = modelData[0]
+                            }
+                        }
+                    }
+                }
+                Row {
+                    visible: ed.tool === "frame"
+                    spacing: Theme.u * 2
+                    PxButton {
+                        objectName: "frame-done"
+                        compact: true
+                        accent: true
+                        icon: "check"
+                        text: I18n.t("Применить", "Apply")
+                        enabled: !ed.busy && !!ed.frameSrc
+                        onClicked: ed.applyFrame()
+                    }
+                    PxButton {
+                        compact: true
+                        text: I18n.t("Отмена", "Cancel")
+                        onClicked: ed.tool = ed.lastTool
+                    }
+                }
                 PxButton {
                     visible: ed.tool === "select" && ed.selected >= 0
                     compact: true
@@ -969,7 +1272,8 @@ Item {
                             "text": I18n.t("Клик — пишите. Enter — готово, Shift+Enter — новая строка.", "Click and type. Enter: done, Shift+Enter: a new line."),
                             "sticker": I18n.t("Клик — наклейка. Колесо — размер.", "Click: a sticker. The wheel sizes it."),
                             "hide": ed.reviewing ? I18n.t("Обведите личное, чтобы закрыть его сплошной плашкой.", "Drag over private information to cover it with a solid mask.") : I18n.t("Тяните рамку по личному — закроется крупными пикселями, их не вернуть.", "Drag a box over what is private: big pixels cover it, no way back."),
-                            "crop": I18n.t("Тяните углы и края рамки, внутри — двигать. Enter — готово, Esc — отмена.", "Drag the corners and sides, inside moves it. Enter: done, Esc: cancel.")
+                            "crop": I18n.t("Тяните углы и края рамки, внутри — двигать. Enter — готово, Esc — отмена.", "Drag the corners and sides, inside moves it. Enter: done, Esc: cancel."),
+                            "frame": I18n.t("Картинка для соцсетей и чатов: фон, поля, тень. ▦ — пиксельные. Enter — применить, Ctrl+Z — вернуть как было.", "A picture for posts and chats: a background, padding, a shadow. ▦: the pixel ones. Enter applies, Ctrl+Z takes it back.")
                         })[ed.tool] + I18n.t("\n\nКолесо — размер · Ctrl+колесо — масштаб · средняя кнопка или пробел — двигать · буква на кнопке — инструмент", "\n\nWheel: size · Ctrl+wheel: zoom · the middle button or Space drags · the letter on a button picks it")
                 }
             }
@@ -1074,8 +1378,29 @@ Item {
                 clip: true
                 focus: true
 
+                // Beautify's preview: the script's own small render, over the shot (what comes out)
+                Image {
+                    z: 5
+                    visible: ed.tool === "frame"
+                    anchors.fill: parent
+                    source: ed.framePrev ? FileSearch.uri(ed.framePrev) : ""
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    cache: false
+                    PxText {
+                        anchors.centerIn: parent
+                        visible: !ed.framePrev
+                        dim: true
+                        text: I18n.t("Готовлю…", "Preparing…")
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.AllButtons
+                    }
+                }
                 Item {
                     id: sheet
+                    visible: ed.tool !== "frame"
                     x: (view.width - paper.width * ed.k) / 2 + ed.panX
                     y: (view.height - paper.height * ed.k) / 2 + ed.panY
                     width: paper.width

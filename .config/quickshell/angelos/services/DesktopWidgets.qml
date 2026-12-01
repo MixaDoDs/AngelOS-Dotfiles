@@ -719,6 +719,27 @@ Singleton {
     function snap(v) {
         return snapOn ? Math.round(v / gridPx) * gridPx : Math.round(v);
     }
+    // the macOS cards (Serpantinum, Golden Gate) in fixed sizes, as macOS widgets: S one cell,
+    // M two side by side, L two by two, the gutter between, so they tile on the grid. The
+    // content sits in the middle scaled to the card (up to macGrow larger; a plugin's never
+    // larger: its pixels stay whole). A widget without S/M/L (a plugin) takes the smallest
+    // card that holds it. {w, h, scale}
+    readonly property real macGrow: 1.25
+    function macCard(size, cw, ch, grows) {
+        const w1 = fit(mpx(236)), h1 = fit(mpx(180)), pad = macPad * 2;
+        const cards = {
+            "s": [w1, h1],
+            "m": [w1 * 2 + gutter, h1],
+            "l": [w1 * 2 + gutter, h1 * 2 + gutter]
+        };
+        const c = cards[size] || [cards.s, cards.m, cards.l].find(b => b[0] - pad >= cw && b[1] - pad >= ch) || cards.l;
+        const k = cw > 0 && ch > 0 ? Math.min(grows ? macGrow : 1, (c[0] - pad) / cw, (c[1] - pad) / ch) : 1;
+        return {
+            "w": c[0],
+            "h": c[1],
+            "scale": k
+        };
+    }
     // 0 = off, else the cell in angelOS pixels
     readonly property var gridLevels: [
         {

@@ -58,6 +58,20 @@ KEYS = [  # noctalia msg ... -> angelos function
     (r"media pause", "media pause", None),
 ]
 
+ISLAND_HELIUM_RULE = '''
+    // the mini island in Helium (services/Island): an app window of a page,
+    // "chrome-<site>__<path>-<profile>" (installed web apps have no "__")
+    window-rule {
+        match app-id=r#"^chrome-.+__.*-[^-]+$"#
+        open-floating true
+        default-floating-position x=24 y=24 relative-to="bottom-right"
+        geometry-corner-radius 16
+        clip-to-geometry true
+        border { off; }
+        focus-ring { off; }
+    }
+'''
+
 RULES = '''
     // ─── angelOS (managed by angelos switch.py) ───
     layer-rule {
@@ -84,6 +98,17 @@ RULES = '''
     // the mini island (scripts/island): a small browser in a corner
     window-rule {
         match title="^angelOS · Остров"
+        open-floating true
+        default-floating-position x=24 y=24 relative-to="bottom-right"
+        geometry-corner-radius 16
+        clip-to-geometry true
+        border { off; }
+        focus-ring { off; }
+    }
+    // the mini island in Helium (services/Island): an app window of a page,
+    // "chrome-<site>__<path>-<profile>" (installed web apps have no "__")
+    window-rule {
+        match app-id=r#"^chrome-.+__.*-[^-]+$"#
         open-floating true
         default-floating-position x=24 y=24 relative-to="bottom-right"
         geometry-corner-radius 16
@@ -164,6 +189,9 @@ def patch_rules(t):
 ''', '''        match title="^angelOS · Остров"
         open-floating true
 ''')
+    # the mini island in Helium (24.11): its rule next to the island's, in rules from before
+    if 'match title="^angelOS · Остров"' in t and "chrome-.+__" not in t and "    // ─── /angelOS ───" in t:
+        t = t.replace("    // ─── /angelOS ───", ISLAND_HELIUM_RULE + "    // ─── /angelOS ───", 1)
     if "managed by angelos switch.py" in t:
         return t
     return t.rstrip() + "\n" + RULES

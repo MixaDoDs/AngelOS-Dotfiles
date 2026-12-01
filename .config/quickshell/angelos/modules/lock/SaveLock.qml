@@ -27,6 +27,16 @@ Item {
     readonly property real boxScale: Math.max(1, Math.round(Theme.u * (Config.lock.size || 1)) / Theme.u)
     readonly property int lives: Math.max(0, 3 - lockScope.fails)
     property real loading: 0
+    // where the clock is (the scene's depth_text place, else over the picture's top): the
+    // lock's notification stack goes under it, not over its digits (LockScreen)
+    readonly property rect clockBox: {
+        const w = scene.item;
+        if (scene.clockIn) {
+            const r = w.depthText.rect;
+            return Qt.rect(w.ox + r[0] * w.k, w.oy + r[1] * w.k, r[2] * w.k, r[3] * w.k);
+        }
+        return Qt.rect(topClock.x, topClock.y, topClock.width, topClock.height);
+    }
     readonly property point fxOrigin: {
         if (!primary || width <= 0)
             return Qt.point(0.5, 0.5);
@@ -89,6 +99,7 @@ Item {
     }
     // no place in the picture: over its top, on the scene's grid (or the shell's)
     SaveClock {
+        id: topClock
         visible: !scene.clockIn
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.12)

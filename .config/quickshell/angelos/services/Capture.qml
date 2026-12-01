@@ -209,7 +209,7 @@ Singleton {
         id: recLook
         running: true
         // lines: the piece's start (s; 0 paused), the file, "paused" or "", the ms before the piece
-        command: ["sh", "-c", 'r="${XDG_RUNTIME_DIR:-/tmp}"; p=$(cat "$r/niri-record-region.pid" 2>/dev/null); if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then stat -c %Y "$r/niri-record-region.pid"; elif [ -f "$r/niri-record-region.paused" ]; then echo 0; else exit 0; fi; cat "$r/niri-record-region.out" 2>/dev/null; [ -f "$r/niri-record-region.paused" ] && echo paused || echo; cat "$r/niri-record-region.acc" 2>/dev/null || echo 0']
+        command: ["sh", "-c", 'r="${XDG_RUNTIME_DIR:-/tmp}"; p=$(cat "$r/niri-record-region.pid" 2>/dev/null); if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then stat -c %Y "$r/niri-record-region.pid"; elif [ -f "$r/niri-record-region.paused" ]; then echo 0; else exit 0; fi; cat "$r/niri-record-region.out" 2>/dev/null; [ -f "$r/niri-record-region.paused" ] && echo paused || echo; cat "$r/niri-record-region.acc" 2>/dev/null || echo 0; cat "$r/niri-record-region.geom" 2>/dev/null || echo']
         stdout: StdioCollector {
             onStreamFinished: {
                 const l = text.split("\n");
@@ -218,12 +218,56 @@ Singleton {
                 root.recFile = root.recording ? (l[1] || "") : "";
                 root.recPaused = root.recording && l[2] === "paused";
                 root.recAcc = root.recording ? Number(l[3]) || 0 : 0;
+                // the selector's "X,Y WxH" (global): the screen it is on and the box on it
+                const g = root.recording ? /^(-?\d+),(-?\d+) (\d+)x(\d+)/.exec(l[4] || "") : null;
+                root.recRegion = g ? root.regionOn(Number(g[1]), Number(g[2]), Number(g[3]), Number(g[4])) : null;
             }
         }
         onExited: if (root.recAgain) {
             root.recAgain = false;
             running = true;
         }
+    }
+    // ---- the webcam's bubble in our recordings (extras/cam-bubble: a quickshell of its own) ----
+    property var recRegion: null        // {screen, x, y, w, h}: the recorded box on its screen
+    function regionOn(x, y, w, h) {
+        const cx = x + w / 2, cy = y + h / 2;
+        for (const s of Quickshell.screens)
+            if (cx >= s.x && cx < s.x + s.width && cy >= s.y && cy < s.y + s.height)
+                return {
+                    "screen": s.name,
+                    "x": x - s.x,
+                    "y": y - s.y,
+                    "w": w,
+                    "h": h
+                };
+        return null;
+    }
+    // not on a screen OBS is showing while it is on air: the stream has its own camera
+    readonly property bool camWanted: Config.capture.recordCam && recording && !recPaused && !!recRegion && !(StreamMode.onAir && (StreamMode.screens.length === 0 || StreamMode.screens.includes(recRegion.screen)))
+    readonly property string camCtl: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/angelos/cam-bubble.json"
+    readonly property string camCtlText: camWanted ? JSON.stringify(Object.assign({}, recRegion, {
+            "shape": Config.capture.camShape,
+            "mirror": Config.capture.camMirror,
+            "device": Config.capture.camDevice
+        })) : ""
+    onCamCtlTextChanged: if (camCtlText) {
+        Quickshell.execDetached(["mkdir", "-p", camCtl.replace(/\/[^/]*$/, "")]);
+        camCtlFile.setText(camCtlText);
+    }
+    FileView {
+        id: camCtlFile
+        path: root.camCtl
+        printErrors: false
+    }
+    Process {
+        id: cam
+        running: root.camWanted && camCtlFile.path !== ""
+        command: ["sh", "-c", 'mkdir -p "${1%/*}" && exec "$(command -v qs || echo "$HOME/.local/bin/qs")" -p "$2"', "sh", root.camCtl, Quickshell.shellDir + "/extras/cam-bubble"]
+        environment: ({
+                "ANGELOS_CAM_CTL": root.camCtl,
+                "ANGELOS_CAM_STATE": Config.home + "/.local/state/angelos/cam-bubble.json"
+            })
     }
     Timer {
         interval: 3000

@@ -211,6 +211,21 @@ failed_start() {
 
 case "$1" in
   ""|help|-h|--help) sed -n '2,16p' "$0"; exec qs -c angelos ipc show ;;
+  cover)
+    # the cover while the shell comes up (extras/boot-cover): the service runs it before each start
+    # (a restart, a crash, the login); the new shell touches $RUN_DIR/cover-ready and it goes.
+    # `echo off > ~/.config/angelos/cover` turns it off
+    [ "$(cat "$CONF_DIR/cover" 2>/dev/null | tr -cd 'a-z')" = off ] && exit 0
+    [ -n "${WAYLAND_DISPLAY:-}" ] || exit 0
+    p=$(cat "$RUN_DIR/cover.pid" 2>/dev/null)
+    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then exit 0; fi
+    d="$RUN_DIR/boot-cover"
+    mkdir -p "$d" && cp -f "$SHELL_DIR/extras/boot-cover/shell.qml" "$SHELL_DIR/modules/halo/HaloCat.js" "$d/" || exit 0
+    rm -f "$RUN_DIR/cover-ready"
+    ANGELOS_COVER_READY="$RUN_DIR/cover-ready" ANGELOS_COVER_LOOK="${XDG_CACHE_HOME:-$HOME/.cache}/angelos/cover-look.json" \
+      setsid "$(command -v qs || echo "$HOME/.local/bin/qs")" -p "$d" -n </dev/null >/dev/null 2>&1 &
+    echo $! >"$RUN_DIR/cover.pid"
+    exit 0 ;;
   run)
     shell_env
     # under the service, a watchdog for a shell that stops answering (see guard below)
@@ -361,6 +376,9 @@ case "$1" in
         exit 1
       fi
     fi
+    # the cover first, so the old shell's going is under it too (the service's ExecStartPre then
+    # finds it up and leaves it be)
+    "$0" cover
     if use_service; then
       # keep the login's environment; moving an older instance under the service takes its one
       if [ ! -s "$RUN_DIR/session.env" ]; then
@@ -641,6 +659,19 @@ case "$1" in
   shots)
     # the screenshot editor: `angelos shots [picture]` (none: the newest shot)
     exec qs -c angelos ipc call angelos shotEdit "$([ -n "${2:-}" ] && realpath -- "$2")" ;;
+  phonelink)
+    # the real phone's window (services/PhoneLink): KDE Connect + adb/scrcpy
+    exec qs -c angelos ipc call angelos phonelink ;;
+  wallpicker)
+    # the wallpaper picker (services/WallPicker), as Mod+Ctrl+W opens it
+    exec qs -c angelos ipc call angelos wallpicker ;;
+  keysheet)
+    # the shortcut sheet (services/KeySheet), as Mod+/ opens it
+    exec qs -c angelos ipc call angelos keysheet ;;
+  pin)
+    # a picture pinned over the windows (services/ShotPins): `angelos pin <picture>`
+    [ -n "${2:-}" ] || { echo "angelos pin <picture>" >&2; exit 2; }
+    exec qs -c angelos ipc call angelos shotPin "$(realpath -- "$2")" ;;
   quicklook)
     # Quick Look: `angelos quicklook <file>`
     exec qs -c angelos ipc call angelos quicklook "$(realpath -- "${2:-.}")" ;;

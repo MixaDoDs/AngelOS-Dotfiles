@@ -11,39 +11,13 @@ import qs.modules.settings.kit
 CatPage {
     id: page
     heading: I18n.t("Обои", "Wallpaper")
-    subtitle: I18n.t("Клик — поставить. Можно на все экраны, на монитор или на отдельный рабочий стол.", "Click to apply to all displays, one monitor, or one workspace.")
-    property string target: "all"   // all | output | workspace
-    property string folder: ""
-    property int pageNo: 0
-    readonly property int perPage: 24
-    readonly property var folders: {
-        const set = {};
-        for (const p of Wallpapers.heads)
-            set[p.slice(0, p.lastIndexOf("/"))] = true;
-        return Object.keys(set).sort();
-    }
-    // one card per wallpaper: its day / night / 21:9 / 9:16 files are one (Wallpapers.heads)
-    readonly property var filtered: folder ? Wallpapers.heads.filter(p => p.slice(0, p.lastIndexOf("/")) === folder) : Wallpapers.heads
-    readonly property int pages: Math.max(1, Math.ceil(filtered.length / perPage))
-    onFolderChanged: pageNo = 0
-    // heaven ⇄ hell: another set of pictures, start from the top
+    subtitle: I18n.t("Картинку выбирают в выборщике (Win+Ctrl+W), здесь — как обои живут: папка, переходы, сцены.", "The picture is picked in the picker (Win+Ctrl+W); here is how wallpapers live: the folder, transitions, scenes.")
+    // heaven ⇄ hell: another set of pictures (the folder settings are heaven's)
     readonly property bool hell: Wallpapers.hellOn
-    onHellChanged: {
-        folder = "";
-        pageNo = 0;
-    }
     property string output: Shell.focusedScreen ? Shell.focusedScreen.name : ""
     property int wsIdx: {
         const w = Niri.activeWorkspace(output);
         return w ? w.idx : 1;
-    }
-    function pick(path) {
-        if (target === "all")
-            Wallpapers.setEverywhere(path);
-        else if (target === "output")
-            Wallpapers.setForOutput(output, path);
-        else
-            Wallpapers.setForWorkspace(output, wsIdx, path);
     }
     // in hell: hell's own wallpaper, heaven's waits untouched (C2)
     CatCustom {
@@ -100,146 +74,51 @@ CatPage {
             onClicked: WallStudio.edit(Wallpapers.sceneOf(editorGroup.here) || editorGroup.here)
         }
     }
+    // the picture is picked in the wallpaper picker (services/WallPicker, Win+Ctrl+W): here what is up
     CatGroup {
         name: "images"
-        title: I18n.t("Картинки (", "Images (") + page.filtered.length + ")"
+        title: I18n.t("Сейчас", "Now")
         icon: "image"
         CatCustom {
             wide: true
             CatBox {
                 Row {
-                    spacing: Theme.u * 3
-                    PxCombo {
-                        width: Theme.u * 120
-                        model: [
-                            {
-                                "label": I18n.t("все папки", "All folders"),
-                                "value": ""
-                            }
-                        ].concat(page.folders.map(f => ({
-                                    "label": f.replace(Config.home, "~"),
-                                    "value": f
-                                })))
-                        currentValue: page.folder
-                        onActivated: v => page.folder = v
+                    spacing: Theme.u * 4
+                    PxBox {
+                        width: Theme.u * 96
+                        height: Theme.u * 54
+                        sunken: true
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            source: "file://" + Wallpapers.display(Wallpapers.resolve(page.output, page.wsIdx))
+                            sourceSize: Qt.size(Theme.u * 96, Theme.u * 54)
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
                     }
-                    PxButton {
-                        compact: true
-                        icon: "arrowLeft"
-                        enabled: page.pageNo > 0
-                        onClicked: page.pageNo--
-                    }
-                    PxText {
+                    Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: (page.pageNo + 1) + " / " + page.pages
-                    }
-                    PxButton {
-                        compact: true
-                        icon: "arrowRight"
-                        enabled: page.pageNo + 1 < page.pages
-                        onClicked: page.pageNo++
-                    }
-                }
-            }
-        }
-        CatCustom {
-            wide: true
-            CatBox {
-                Grid {
-                    id: grid
-                    width: parent.width
-                    readonly property bool p5: Theme.p5For(grid)
-                    columns: Math.max(2, Math.floor(width / (Theme.u * 72)))
-                    // P5: room for each picture's slanted frame and its shadow
-                    spacing: Theme.u * (p5 ? 7 : 3)
-                    readonly property int cell: Math.floor((width - (columns - 1) * spacing) / columns)
-
-                    Repeater {
-                        model: page.filtered.slice(page.pageNo * page.perPage, (page.pageNo + 1) * page.perPage)
-                        Item {
-                            id: thumb
-                            required property string modelData
-                            readonly property string currentHere: page.target === "all" ? Wallpapers.raw(Quickshell.screens[0].name, 1) : page.target === "output" ? Wallpapers.raw(page.output, -1) : Wallpapers.raw(page.output, page.wsIdx)
-                            readonly property bool active: Wallpapers.sameSet(currentHere, modelData)
-                            // the file this screen would show: the theme's, the screen's shape
-                            readonly property string shownFile: Wallpapers.pick(modelData, page.output)
-                            readonly property var tags: Wallpapers.variantTags(modelData)
-                            width: grid.cell
-                            height: Math.round(grid.cell * 9 / 16)
-                            // P5: the one picked or pointed at pops up out of the row
-                            transform: Translate {
-                                y: grid.p5 && (tm.containsMouse || thumb.active) ? -Theme.u * 2 : 0
-                            }
-
-                            // P5: a slanted black frame on a hard shadow, the accent one for the picked
-                            P5Slant {
-                                visible: grid.p5
-                                x: -Theme.u * 2
-                                y: -Theme.u * 2
-                                width: parent.width + Theme.u * 4
-                                height: parent.height + Theme.u * 4
-                                slant: 0.06
-                                raised: true
-                                color: tm.containsMouse || thumb.active ? Theme.accent : Theme.p5Black
-                            }
-                            PxBox {
-                                anchors.fill: parent
-                                sunken: true
-                                color: Theme.toneFor("sunken", parent)
-                                edgeColor: thumb.active ? Theme.accent : Theme.toneFor("edge", parent)
-                                Image {
-                                    anchors.fill: parent
-                                    source: "file://" + Wallpapers.display(thumb.shownFile)
-                                    // in the grimoire (or a dress): an engraving the right way round, not a negative
-                                    layer.enabled: Theme.inkWindows.length > 0 && Theme.inkWindows.includes(Window.window)
-                                    layer.effect: GrimoirePhoto {}
-                                    // in steps, not every pixel: resizing Settings decoded the whole grid again each frame
-                                    sourceSize: Qt.size(Math.ceil(width / 64) * 64, Math.ceil(height / 64) * 64)
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    cache: true
-                                    smooth: true
-                                    onStatusChanged: if (status === Image.Error)
-                                        Wallpapers.fit(thumb.shownFile)
-                                }
-                            }
-                            // what the wallpaper has: ☼ ☾ 16:9 21:9 9:16
-                            PxBox {
-                                visible: thumb.tags.length > 0
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                anchors.margins: Theme.u * 2
-                                width: tagText.implicitWidth + Theme.u * 4
-                                height: tagText.implicitHeight + Theme.u * 2
-                                color: Qt.alpha(Theme.toneFor("face", parent), 0.85)
-                                PxText {
-                                    id: tagText
-                                    anchors.centerIn: parent
-                                    kind: "tiny"
-                                    text: thumb.tags.join(" ")
-                                }
-                            }
-                            Rectangle {
-                                visible: !grid.p5
-                                anchors.fill: parent
-                                color: "transparent"
-                                border.width: tm.containsMouse || thumb.active ? Theme.u * 2 : 0
-                                border.color: Theme.accent
-                            }
-                            PxIcon {
-                                visible: thumb.active
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: Theme.u * 3
-                                name: "heart"
-                            }
-                            MouseArea {
-                                id: tm
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: page.pick(thumb.modelData)
-                            }
+                        spacing: Theme.u * 3
+                        width: Math.max(Theme.u * 80, parent.parent.width - Theme.u * 104)
+                        PxText {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideMiddle
+                            text: Wallpapers.raw(page.output, page.wsIdx).replace(Config.home, "~")
+                        }
+                        PxText {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            kind: "tiny"
+                            dim: true
+                            text: I18n.t("Свои обои, обои релизов, Wallhaven и паки angelOS — в выборщике: наведи — посмотреть на экране, клик — поставить. ПКМ по картинке — сцена из неё нейросетью (глубина, слои, объём) и «под музыку».", "Your wallpapers, the releases', Wallhaven and angelOS packs are in the picker: point to see one on the screen, click to put it up. Right-click a picture: a scene from it by neural networks (depth, layers, volume) and «with the music».")
+                        }
+                        PxButton {
+                            accent: true
+                            icon: "image"
+                            text: I18n.t("Выбрать обои…  Win+Ctrl+W", "Pick a wallpaper…  Win+Ctrl+W")
+                            onClicked: WallPicker.show(page.output)
                         }
                     }
                 }
@@ -252,43 +131,13 @@ CatPage {
         title: I18n.t("Куда", "Destination")
         icon: "monitor"
         CatChoice {
-            label: I18n.t("Применять", "Apply")
-            hint: I18n.t("Одни обои на всё, свои на каждом мониторе или на каждом столе.", "One wallpaper for all, one per monitor or one per workspace.")
-            model: [
-                {
-                    "label": I18n.t("Везде", "Everywhere"),
-                    "value": "all"
-                },
-                {
-                    "label": I18n.t("Монитор", "Monitor"),
-                    "value": "output"
-                },
-                {
-                    "label": I18n.t("Стол", "Workspace"),
-                    "value": "workspace"
-                }
-            ]
-            currentValue: page.target
-            onActivated: v => page.target = v
-        }
-        CatChoice {
-            present: page.target !== "all"
-            label: I18n.t("Монитор", "Monitor")
+            present: Quickshell.screens.length > 1
+            label: I18n.t("Экран", "Screen")
+            hint: I18n.t("чьи обои настраиваются на этой странице", "whose wallpaper this page sets up")
             combo: true
             model: Quickshell.screens.map(s => s.name)
             currentValue: page.output
             onActivated: v => page.output = v
-        }
-        CatChoice {
-            present: page.target === "workspace"
-            label: I18n.t("Стол", "Workspace")
-            combo: true
-            model: Niri.workspacesOn(page.output).map(w => ({
-                        "label": (w.name || "#" + w.idx) + (w.is_active ? "  ♡" : ""),
-                        "value": w.idx
-                    }))
-            currentValue: page.wsIdx
-            onActivated: v => page.wsIdx = v
         }
         CatField {
             // hell's pictures have their own place (the Hell pack, the drawn hells)
@@ -309,12 +158,6 @@ CatPage {
                     Config.wallpaper.dir = dirField.text;
                     Wallpapers.scan();
                 }
-            }
-            CatButton {
-                compact: true
-                icon: "sparkle"
-                text: I18n.t("случайные", "random")
-                onClicked: Wallpapers.random(page.target === "all" ? "" : page.output)
             }
         }
         // new pictures into the folder: picked (the chooser opens where the last pick was) or
@@ -359,118 +202,6 @@ CatPage {
                         onDropped: drop => {
                             Wallpapers.importFiles((drop.urls || []).map(u => String(u)).filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7))));
                             drop.accept(Qt.CopyAction);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    // every big release of angelOS brings wallpapers drawn for it (services/Wallpapers: releases)
-    CatGroup {
-        name: "releases"
-        title: I18n.t("Обои релизов angelOS", "angelOS release wallpapers")
-        icon: "sparkle"
-        present: !page.hell && Wallpapers.releasesShown.length > 0
-        CatNote {
-            dim: true
-            text: Wallpapers.variantsOn ? I18n.t("С каждым крупным релизом приходят свои обои, нарисованные для angelOS: днём и ночью — сами сменятся вместе с темой. Клик — поставить.", "Every big release comes with wallpapers drawn for angelOS, a day and a night one: they follow the theme. Click to apply.") : I18n.t("С каждым крупным релизом приходят свои обои, нарисованные для angelOS: днём и ночью. Клик — поставить.", "Every big release comes with wallpapers drawn for angelOS, a day and a night one. Click to apply.")
-        }
-        CatCustom {
-            wide: true
-            CatBox {
-                Repeater {
-                    model: Wallpapers.releasesShown
-                    Column {
-                        id: relCol
-                        required property var modelData
-                        required property int index
-                        width: parent.width
-                        spacing: Theme.u * 2
-                        PxText {
-                            text: Wallpapers.releaseLabel(relCol.modelData) + (relCol.index === 0 ? I18n.t("  · новые", "  · newest") : "") + "   " + relCol.modelData.date
-                            color: relCol.index === 0 ? Theme.accent : Theme.toneFor("text", parent)
-                        }
-                        Flow {
-                            width: parent.width
-                            // P5: room for the slanted frames and their shadows
-                            spacing: Theme.u * (Theme.p5For(parent) ? 7 : 4)
-                            Repeater {
-                                model: relCol.modelData.walls
-                                Column {
-                                    id: wallCol
-                                    required property var modelData
-                                    spacing: Theme.u * (Theme.p5For(wallCol) ? 4 : 1)
-                                    Row {
-                                        spacing: Theme.u * (Theme.p5For(parent) ? 7 : 2)
-                                        Repeater {
-                                            // day and night are one wallpaper when variants follow the theme
-                                            model: Wallpapers.variantsOn ? [wallCol.modelData.day || wallCol.modelData.night] : [wallCol.modelData.day, wallCol.modelData.night].filter(f => !!f)
-                                            Item {
-                                                id: rt
-                                                required property string modelData
-                                                readonly property bool active: Wallpapers.sameSet(page.target === "all" ? Wallpapers.raw(Quickshell.screens[0].name, 1) : page.target === "output" ? Wallpapers.raw(page.output, -1) : Wallpapers.raw(page.output, page.wsIdx), modelData)
-                                                readonly property bool p5: Theme.p5For(rt)
-                                                width: Theme.u * 56
-                                                height: Theme.u * 32
-                                                // P5: as the pictures above — a slanted frame, the picked one pops up
-                                                transform: Translate {
-                                                    y: rt.p5 && (rm.containsMouse || rt.active) ? -Theme.u * 2 : 0
-                                                }
-                                                P5Slant {
-                                                    visible: rt.p5
-                                                    x: -Theme.u * 2
-                                                    y: -Theme.u * 2
-                                                    width: parent.width + Theme.u * 4
-                                                    height: parent.height + Theme.u * 4
-                                                    slant: 0.06
-                                                    raised: true
-                                                    color: rm.containsMouse || rt.active ? Theme.accent : Theme.p5Black
-                                                }
-                                                PxBox {
-                                                    anchors.fill: parent
-                                                    sunken: true
-                                                    color: Theme.toneFor("sunken", parent)
-                                                    edgeColor: rt.active ? Theme.accent : Theme.toneFor("edge", parent)
-                                                    Image {
-                                                        anchors.fill: parent
-                                                        source: "file://" + Wallpapers.pick(rt.modelData, page.output)
-                                                        sourceSize: Qt.size(480, 270)
-                                                        fillMode: Image.PreserveAspectCrop
-                                                        asynchronous: true
-                                                        smooth: false
-                                                    }
-                                                }
-                                                Rectangle {
-                                                    visible: !rt.p5
-                                                    anchors.fill: parent
-                                                    color: "transparent"
-                                                    border.width: rm.containsMouse || rt.active ? Theme.u * 2 : 0
-                                                    border.color: Theme.accent
-                                                }
-                                                PxIcon {
-                                                    visible: rt.active
-                                                    anchors.right: parent.right
-                                                    anchors.top: parent.top
-                                                    anchors.margins: Theme.u * 2
-                                                    name: "heart"
-                                                }
-                                                MouseArea {
-                                                    id: rm
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: page.pick(rt.modelData)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    PxText {
-                                        visible: wallCol.modelData.name !== ""
-                                        text: wallCol.modelData.name
-                                        dim: true
-                                    }
-                                }
-                            }
                         }
                     }
                 }

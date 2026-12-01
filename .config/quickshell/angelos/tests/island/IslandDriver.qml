@@ -85,7 +85,7 @@ Scope {
                 const a = drv.lines(drv.fake + "/qml6");
                 const c = drv.cmd();
                 const u = "https://www.google.com/search?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82%20%D0%BC%D0%B8%D1%80";
-                drv.check("on-island", Island.running && a[0].endsWith("scripts/island/Island.qml") && a[1] === "--" && a[2] === u && a[a.length - 1] === "shell-opens", JSON.stringify(a));
+                drv.check("on-island", Island.running && a[0].endsWith("scripts/island/Island.qml") && a[1] === "--" && a[2] === u && a.indexOf("shell-opens") > 3 && a.indexOf("helium") > 3, JSON.stringify(a));
                 drv.check("on-command", c.cmd === "open" && c.url === u, JSON.stringify(c));
                 drv.check("on-no-browser", drv.lines(drv.fake + "/xdg-open").length === 2, "");
                 drv.cmd1 = c;
@@ -111,6 +111,33 @@ Scope {
             if (s === 20) {
                 const x = drv.lines(drv.fake + "/xdg-open");
                 drv.check("arrow-to-browser", x.length === 5 && x[4] === "https://example.org/now?a=1#b" && drv.cmd().url === "file://" + Island.lensFile, JSON.stringify(x.slice(3)));
+                // a site kept for Helium (its part too): an app window of Helium, our island told to go
+                drv.check("helium-found", Island.heliumBin.endsWith("/helium-browser"), Island.heliumBin);
+                Config.island.helium = ["example.org"];
+                Island.open("https://m.example.org/watch?v=1");
+            }
+            if (s === 22) {
+                const h = drv.lines(drv.fake + "/helium");
+                drv.check("helium-app-window", h.length === 1 && h[0] === "--app=https://m.example.org/watch?v=1", JSON.stringify(h));
+                drv.check("helium-kind", Island.kind === "helium", Island.kind);
+                drv.check("helium-own-quits", drv.cmd().cmd === "quit", JSON.stringify(drv.cmd()));
+                drv.check("helium-not-other-sites", !Island.forHelium("https://notexample.org/") && !Island.forHelium("file://" + Island.lensFile), "");
+                // another site: our island again (the Helium one given up)
+                Island.open("https://other.net/");
+            }
+            if (s === 24) {
+                const c = drv.cmd();
+                drv.check("back-to-own", Island.kind === "own" && c.cmd === "open" && c.url === "https://other.net/", Island.kind + " " + JSON.stringify(c));
+                drv.check("back-no-helium", drv.lines(drv.fake + "/helium").length === 1, "");
+                // our island's "Log in with Helium": the site kept, the page there
+                Island.toHelium("https://www.youtube.com/watch?v=2");
+            }
+            if (s === 26) {
+                const h = drv.lines(drv.fake + "/helium");
+                drv.check("to-helium-kept", JSON.stringify(Config.island.helium) === '["example.org","youtube.com"]', JSON.stringify(Config.island.helium));
+                drv.check("to-helium-opens", h.length === 2 && h[1] === "--app=https://www.youtube.com/watch?v=2", JSON.stringify(h));
+                Island.forgetSite("example.org");
+                drv.check("forget-site", JSON.stringify(Config.island.helium) === '["youtube.com"]' && !Island.forHelium("https://example.org/"), JSON.stringify(Config.island.helium));
                 console.log("TEST DONE");
                 Qt.quit();
             }

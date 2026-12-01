@@ -10,7 +10,7 @@ import qs.widgets
 import "../../services/Links.js" as Links
 
 // Clipboard history (Mod+V): type to filter, Enter or a click pastes into the window you were in
-// (Shift+Enter only copies, services/Clipboard), Delete removes,
+// (Shift+Enter only copies, services/Clipboard), Delete or the right-click menu removes,
 // Ctrl+D or the star keeps an entry in Favourites (never dropped or cleared by "Clear").
 // An entry with a link opens it in the mini island: the ↗ beside the star, or Ctrl+O.
 PanelWindow {
@@ -156,6 +156,49 @@ PanelWindow {
         Shell.clipboardOpen = false;
     }
 
+    // a row's right-click menu (issue #181): the row's own actions, "Delete" last
+    function menuFor(entry) {
+        const fav = Clipboard.isFav(entry);
+        const items = [];
+        if (Clipboard.pastes)
+            items.push({
+                "label": I18n.t("Вставить", "Paste"),
+                "icon": "arrowRight",
+                "keys": "Enter",
+                "run": () => pick(entry, false)
+            });
+        items.push({
+            "label": I18n.t("Скопировать", "Copy"),
+            "icon": "document",
+            "keys": Clipboard.pastes ? "Shift+Enter" : "Enter",
+            "run": () => pick(entry, true)
+        });
+        if (linkOf(entry))
+            items.push({
+                "label": I18n.t("Открыть ссылку", "Open link"),
+                "icon": "window",
+                "keys": "Ctrl+O",
+                "run": () => openLink(entry)
+            });
+        items.push({
+            "label": fav ? I18n.t("Убрать из избранного", "Remove from Favourites") : I18n.t("В избранное", "Add to Favourites"),
+            "icon": "star",
+            "keys": "Ctrl+D",
+            "run": () => Clipboard.toggleFav(entry)
+        }, {
+            "separator": true
+        }, {
+            "label": I18n.t("Удалить", "Delete"),
+            "icon": "trash",
+            "keys": "Delete",
+            "run": () => {
+                Clipboard.remove(entry);
+                current = Math.min(current, Math.max(0, count - 1));
+            }
+        });
+        return items;
+    }
+
     function selectTab(value) {
         tab = value;
         tabs.currentValue = value;
@@ -207,8 +250,11 @@ PanelWindow {
     onVisibleChanged: {
         if (visible)
             opened();
-        else if (!Shell.clipboardOpen)
-            Clipboard.rememberPickerTab(tab);
+        else {
+            rowMenu.close();
+            if (!Shell.clipboardOpen)
+                Clipboard.rememberPickerTab(tab);
+        }
     }
     function opened() {
         Clipboard.aim();
@@ -508,7 +554,15 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: mouse => win.pick(item.entry, !!(mouse.modifiers & Qt.ShiftModifier))
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                win.current = item.index;
+                                const p = mapToItem(null, mouse.x, mouse.y);
+                                rowMenu.popup(win.menuFor(item.entry), "", p.x, p.y);
+                            } else
+                                win.pick(item.entry, !!(mouse.modifiers & Qt.ShiftModifier));
+                        }
                     }
                     // ↗ opens its link in the mini island: on the row under the mouse or the selection
                     Item {
@@ -609,6 +663,12 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    PxMenu {
+        id: rowMenu
+        parentWindow: win
+        kind: "panel"
     }
 
     RightClickGuard {}

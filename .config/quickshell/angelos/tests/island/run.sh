@@ -2,7 +2,8 @@
 # The mini island's search and Lens (services/Island), offscreen: the engines' result links,
 # Cyrillic and signs encoded, off → the browser, on → the island (a stand-in qml6 records how
 # it was started; the command file says what it was told), the Lens page with the picture.
-# No network, no browser, no window: xdg-open and qml6 are stand-ins.
+# No network, no browser, no window: xdg-open, qml6 and helium-browser are stand-ins; a site kept
+# for Helium opens its app window, another one our island again, the island's button keeps it.
 # Then the island's own program (scripts/island, real qml6 + QtWebEngine, offscreen) against a
 # little web on 127.0.0.1 (web.py): our Lens page, loaded from a file, posts the picture;
 # ↗ ("browser") hands the default browser the page it is on now. Skipped without QtWebEngine.
@@ -60,6 +61,11 @@ for i in $(seq 600); do
 done
 EOF2
 printf '#!/bin/sh\nexit 0\n' >"$T/bin/notify-send"
+# the user's Helium: say how it was asked to open a page (an app window)
+cat >"$T/bin/helium-browser" <<'EOF2'
+#!/bin/sh
+printf '%s\n' "$@" >>"$FAKE_DIR/helium"
+EOF2
 chmod +x "$T/bin/"*
 printf '\x89PNG\r\n\x1a\nangelOS-lens-test\x00\xff' >"$T/fake/pic.png"
 

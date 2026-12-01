@@ -25,6 +25,8 @@ Singleton {
 
     // the scene to be heard: the focused screen's, else the first screen showing one
     function sceneOn(name) {
+        if (Happiness.playing && Happiness.output === name)
+            return null;
         const ws = Niri.activeWorkspace(name);
         const path = Wallpapers.origin(Wallpapers.resolve(name, ws ? ws.idx : 1));
         const dir = Wallpapers.sceneOf(path);

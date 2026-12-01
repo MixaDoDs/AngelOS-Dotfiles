@@ -167,4 +167,16 @@ window-rule {
         open-on-output "HDMI-A-1"
         open-focused false
     }
+
+    // the mini island in Helium (services/Island): an app window of a page,
+    // "chrome-<site>__<path>-<profile>" (installed web apps have no "__")
+    window-rule {
+        match app-id=r#"^chrome-.+__.*-[^-]+$"#
+        open-floating true
+        default-floating-position x=24 y=24 relative-to="bottom-right"
+        geometry-corner-radius 16
+        clip-to-geometry true
+        border { off; }
+        focus-ring { off; }
+    }
     // ─── /angelOS ───

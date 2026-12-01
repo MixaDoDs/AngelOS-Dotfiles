@@ -3227,6 +3227,14 @@ PanelWindow {
                 text: Capture.recPaused ? I18n.t("Дальше", "Go on") : I18n.t("Пауза", "Pause")
                 onClicked: Capture.pauseRecord()
             }
+            // the webcam's bubble in the recording (extras/cam-bubble), on and off as it goes
+            PxButton {
+                compact: true
+                hell: win.hell
+                icon: "camera"
+                checked: Config.capture.recordCam
+                onClicked: Config.capture.recordCam = !Config.capture.recordCam
+            }
             PxButton {
                 compact: true
                 hell: win.hell

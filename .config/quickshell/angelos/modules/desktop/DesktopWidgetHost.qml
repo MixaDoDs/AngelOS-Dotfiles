@@ -69,6 +69,8 @@ Item {
     // the frame on show: the pixel window, the plate (or none) or the macOS card
     readonly property Item frame: mac ? macFrame.item : windowed ? pxFrame : plate.item
     // what drags it: the pixel window's title bar, the plate, or the macOS card (in edit mode)
+    // the macOS card stays put outside edit mode (Golden Gate); in Serpantinum it drags (serp-skin)
+    readonly property bool cardFixed: mac && !Serp.on
     readonly property MouseArea grip: mac ? (macFrame.item ? macFrame.item.dragArea : null) : windowed ? pxFrame.titleMouse : (plate.item ? plate.item.dragArea : null)
     readonly property Item gripBar: mac ? macFrame.item : windowed ? pxFrame.titleBar : plate.item
     // S / M / L for the built-in widgets ("" for plugins)
@@ -102,6 +104,8 @@ Item {
     property real keptH: 0
     readonly property real contentW: has ? content.implicitWidth : !face && faceTwin ? faceTwin.contentW : keptW
     readonly property real contentH: has ? content.implicitHeight : !face && faceTwin ? faceTwin.contentH : keptH
+    // the macOS card's fixed size and the content's scale in it (DesktopWidgets.macCard)
+    readonly property var card: mac ? DesktopWidgets.macCard(size, contentW, contentH, !info || !info.plugin) : null
 
     function clampX(v) {
         return Math.max(0, Math.min(area.width - width, v));
@@ -237,9 +241,10 @@ Item {
         target: host.grip
         enabled: !host.face
         function onPressed(m) {
-            // a card moves only in edit mode (outside it the press is the content's); a pinned
-            // widget only in edit mode too
-            if ((host.mac || (host.widget && host.widget.locked)) && !DesktopWidgets.editMode)
+            // a Golden Gate card moves only in edit mode (outside it the press is the content's;
+            // Serpantinum's cards move by any bare spot, as the plate); a pinned widget only in
+            // edit mode too
+            if ((host.cardFixed || (host.widget && host.widget.locked)) && !DesktopWidgets.editMode)
                 return;
             host.interactionStarted();
             host.dragStart = host.grip.mapToItem(host.area, m.x, m.y);
@@ -341,7 +346,7 @@ Item {
         return found;
     }
     function isTitleDrag(px, py) {
-        if (mac && !DesktopWidgets.editMode)
+        if (cardFixed && !DesktopWidgets.editMode)
             return false;
         const p = host.mapToItem(gripBar, px, py);
         const t = targetAt(px, py, "clicked");
@@ -459,9 +464,10 @@ Item {
                 parent: host.mac ? (macFrame.item ? macFrame.item.bodyItem : null) : host.windowed ? pxFrame.bodyItem : (plate.item ? plate.item.bodyItem : null)
                 width: implicitWidth
                 height: implicitHeight
-                // in the middle of a frame the grid made bigger
-                x: parent ? Math.max(0, Math.floor((parent.width - width) / 2)) : 0
-                y: parent ? Math.max(0, Math.floor((parent.height - height) / 2)) : 0
+                // in the middle of a frame the grid made bigger; in the macOS card scaled to it
+                scale: host.card ? host.card.scale : 1
+                x: parent ? host.card ? Math.round((parent.width - width) / 2) : Math.max(0, Math.floor((parent.width - width) / 2)) : 0
+                y: parent ? host.card ? Math.round((parent.height - height) / 2) : Math.max(0, Math.floor((parent.height - height) / 2)) : 0
                 // the input copy of a widget with nothing to click runs nothing: the face shows it
                 visible: host.face || host.interactive
                 // back after it was away: built in the background (no frame is late for it),
@@ -575,8 +581,8 @@ Item {
                 scale: host.zoom
                 readonly property bool zoomedFrame: host.zoom !== 1
                 transformOrigin: Item.TopLeft
-                width: DesktopWidgets.fit(host.contentW + padding * 2, host.zoom)
-                height: DesktopWidgets.fit(host.contentH + padding * 2, host.zoom)
+                width: host.card ? host.card.w : 0
+                height: host.card ? host.card.h : 0
                 editing: DesktopWidgets.editMode && !host.face
                 closable: DesktopWidgets.editMode
                 glassBody: !host.overFace

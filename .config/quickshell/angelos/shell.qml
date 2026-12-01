@@ -31,6 +31,9 @@ import qs.modules.cursor
 import qs.modules.cobweb
 import qs.modules.lens
 import qs.modules.chalk
+import qs.modules.keysheet
+import qs.modules.wallpicker
+import qs.modules.phonelink
 import qs.modules.circle
 import qs.modules.capture
 import qs.modules.quickshare
@@ -51,6 +54,24 @@ ShellRoot {
     // no hot reload on save: edits land via `angelos reload` once they are checked
     settings.watchFiles: Quickshell.env("ANGELOS_DEV") === "1"
 
+    // `angelos cover` (extras/boot-cover) hides the half-built desktop while this shell comes
+    // up: a moment after the first windows, it is told to go — and given the look for next time
+    Timer {
+        running: true
+        interval: 1500
+        onTriggered: {
+            const run = (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/angelos";
+            const look = JSON.stringify({
+                "bg": String(Theme.sunken),
+                "text": String(Theme.text),
+                "accent": String(Theme.accent),
+                "font": Theme.fontTitle,
+                "label": I18n.t("angelOS загружается…", "angelOS is loading…")
+            });
+            Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" "${3%/*}" && printf %s "$2" > "$3" && touch "$1/cover-ready"', "sh", run, look, Config.cacheDir + "/cover-look.json"]);
+        }
+    }
+
     Background {}
     Bar {}
     HaloHost {}
@@ -68,6 +89,7 @@ ShellRoot {
     Lock {}
     SleepFade {}
     PolkitDialog {}
+    AskPassDialog {}
     UpdatePrompt {}
     MainScreenPrompt {}
     TelemetryPrompt {}
@@ -95,6 +117,10 @@ ShellRoot {
     LensOverlay {}
     ChalkOverlay {}
     ShotPreview {}
+    ShotPins {}
+    KeySheetWindow {}
+    WallPickerWindow {}
+    PhoneLinkWindow {}
     WindowCropPicker {}
     ShareSheet {}
     LensWindow {}
@@ -102,6 +128,7 @@ ShellRoot {
     QuickLookWindow {}
     ConvertRing {}
     IslandProbe {}
+    IslandEar {}
     Ipc {}
     IpcEvents {}
     // Launcher, ClipboardPanel, SessionMenu, SettingsWindow, the author's GameDebugWindow: built on demand

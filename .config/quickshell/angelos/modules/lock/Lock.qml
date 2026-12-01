@@ -340,7 +340,8 @@ Scope {
     }
     Process {
         id: logind
-        running: root.sleepLock
+        // Shell.resumed also drives services when automatic locking is disabled.
+        running: !Shell.dev
         // setpriv: gdbus goes with the shell, even on its SIGKILL (stand restarts left dozens behind)
         command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"]
         stdout: SplitParser {
@@ -348,29 +349,31 @@ Scope {
                 const sleep = line.match(/\.Manager\.PrepareForSleep \((true|false)/);
                 if (sleep) {
                     if (sleep[1] === "true") {
-                        root.sleeping = true;
-                        Shell.asleep = true;
-                        Shell.lock();
+                        if (root.sleepLock) {
+                            root.sleeping = true;
+                            Shell.asleep = true;
+                            Shell.lock();
+                        }
                     } else {
                         root.sleeping = false;
                         Shell.asleep = false;
                         Shell.resumed();
                         // in case the lock could not come up before sleeping
-                        if (!Shell.locked)
+                        if (root.sleepLock && !Shell.locked)
                             Shell.lock();
                     }
-                } else if (root.sessionPath && line.startsWith(root.sessionPath + ":") && /\.Session\.Lock \(\)/.test(line)) {
+                } else if (root.sleepLock && root.sessionPath && line.startsWith(root.sessionPath + ":") && /\.Session\.Lock \(\)/.test(line)) {
                     Shell.lock();
                 }
             }
         }
-        onExited: if (root.sleepLock)
+        onExited: if (!Shell.dev)
             logindRestart.start()
     }
     Timer {
         id: logindRestart
         interval: 2000
-        onTriggered: logind.running = root.sleepLock
+        onTriggered: logind.running = !Shell.dev
     }
 
     // idle auto-lock (on battery: Settings → Battery's own, services/Power)

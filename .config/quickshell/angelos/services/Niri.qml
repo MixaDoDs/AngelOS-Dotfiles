@@ -61,6 +61,27 @@ Singleton {
             minimizeProbed = true;
         }, true);
     }
+    // angel-niri from 24.11: a window's opacity from the shell (SetWindowOpacity), and on top /
+    // sticky for floating windows outside stacking too (the mini island's ear: services/Island)
+    property bool windowOpacity: false
+    // and later the same day: magnetic edges, MoveWindowWithPointer (the ear moves the island)
+    property bool moveWithPointer: false
+    function _probeOpacity() {
+        request({
+            "Action": {
+                "SetWindowOpacity": {
+                    "id": 9007199254740991
+                }
+            }
+        }, (ok, err) => windowOpacity = !err, true);
+        request({
+            "Action": {
+                "MoveWindowWithPointer": {
+                    "id": 9007199254740991
+                }
+            }
+        }, (ok, err) => moveWithPointer = !err, true);
+    }
     // angel-niri keeps a clean desk above desk 1 (set-desk-zero; the owner, 30.10: always on, no
     // switch): niri numbers it 0 and the desks with windows stay 1…N. It is left out of
     // `workspaces` — every list of desks and every "desk N" stays as it was — and asked for
@@ -82,6 +103,7 @@ Singleton {
     }
     Component.onCompleted: if (available) {
         _probeMinimize();
+        _probeOpacity();
         request({
             "Action": {
                 "SetDeskZero": {

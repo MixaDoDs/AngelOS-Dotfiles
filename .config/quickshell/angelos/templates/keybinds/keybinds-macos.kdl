@@ -103,7 +103,7 @@ binds {
     Mod+Alt+M                           hotkey-overlay-title="Развернуть окно до краёв" { maximize-window-to-edges; }
 
     // ─── Screenshots (Win+Shift+S style) ───
-    Mod+Alt+I                           repeat=false hotkey-overlay-title="angelOS: мини-браузер — клики насквозь вкл/выкл" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos islandThrough"; }
+    Mod+Alt+I                           repeat=false hotkey-overlay-title="angelOS: мини-браузер — спрятать / вернуть" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos islandToggle"; }
     Mod+Z                               repeat=false hotkey-overlay-title="Лупа у курсора" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "lens" "toggle"; }
 
     // Use this when a fullscreen app blocks your keybinds.

@@ -23,6 +23,8 @@
     "blocks": [
       "account/you",
       "account/language-getting-started",
+      "account/passwords",
+      "account/phonelink",
       "account/recovery"
     ]
   },
@@ -344,6 +346,7 @@
           "hintRu": "все сочетания и свои",
           "hintEn": "every shortcut, and your own",
           "blocks": [
+            "shortcuts/keysheet",
             "shortcuts/all-shortcuts"
           ],
           "more": [
@@ -473,7 +476,6 @@
             "wallpaper/editor",
             "wallpaper/images",
             "wallpaper/destination",
-            "wallpaper/releases",
             "wallpaper/live"
           ],
           "more": [
@@ -1997,7 +1999,6 @@
               "wallpaper/images"
             ],
             "more": [
-              "wallpaper/releases",
               "wallpaper/destination",
               "wallpaper/variants",
               "wallpaper/transition"
@@ -2073,6 +2074,7 @@
             "hintRu": "все сочетания и свои",
             "hintEn": "every shortcut, and your own",
             "blocks": [
+              "shortcuts/keysheet",
               "shortcuts/all-shortcuts"
             ],
             "more": [

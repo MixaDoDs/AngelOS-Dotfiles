@@ -19,7 +19,10 @@ QtObject {
     readonly property bool on: !!wall && !!host && mode !== "front"
     readonly property bool settled: !DesktopWidgets.editMode && !!host && !host.dragging
     // behind a thing: just under its z; a scene without that thing takes it by itself
-    readonly property var thing: on && mode.startsWith("behind:") ? wall.layers.find(l => l.id === mode.slice(7)) || null : null
+    // by itself in a scene made from a picture (scripts/scene-from-photo.py): behind its cut-out
+    // subject, which is what the cut is for (scene.json "widgets_behind")
+    readonly property string sceneThing: on && mode === "" && wall.scene && wall.scene.widgets_behind ? wall.scene.widgets_behind : ""
+    readonly property var thing: !on ? null : mode.startsWith("behind:") ? wall.layers.find(l => l.id === mode.slice(7)) || null : sceneThing ? wall.layers.find(l => l.id === sceneThing) || null : null
     readonly property real plane: !on ? Infinity : thing ? thing.z - 0.5 : wall.planeFor(Qt.rect(host.x, host.y, host.width, host.height), mode === "deep" ? 0.45 : 0.2)
     readonly property bool placed: on && plane !== Infinity
     readonly property point shift: {

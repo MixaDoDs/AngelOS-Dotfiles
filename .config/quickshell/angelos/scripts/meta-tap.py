@@ -3,7 +3,10 @@
 
 Prints "tap" when Meta is pressed and released within --max-ms with no other
 key, mouse button or wheel in between; holding Meta or using it as a modifier
-(Mod+Space, Mod+drag, …) never triggers. niri has no binds for a bare modifier,
+(Mod+Space, Mod+drag, …) never triggers. For the shortcut sheet shown while Meta
+is held alone (services/KeySheet) it also prints "down" when Meta goes down by
+itself, "spoil" when anything else happens while it is down and "up" when it is
+released — the shell times the hold. niri has no binds for a bare modifier,
 so this reads evdev devices directly (needs the `input` group).
 
 Privacy: no key codes are stored, logged or printed; the only state kept is
@@ -45,15 +48,22 @@ class Detector:
         self.spoiled = False    # anything else happened while Meta was down
 
     def meta_down(self, now, combo):
+        """True when Meta went down by itself (a hold may begin)."""
         if self.down_at is None:
             self.down_at = now
             self.spoiled = combo
-        else:
-            self.spoiled = self.spoiled or combo
+            return not combo
+        self.spoiled = self.spoiled or combo
+        return False
 
     def other(self):
+        """True the first time a lone Meta gets spoiled."""
+        if self.down_at is not None and not self.spoiled:
+            self.spoiled = True
+            return True
         if self.down_at is not None:
             self.spoiled = True
+        return False
 
     def meta_up(self, now):
         if self.down_at is None:
@@ -135,13 +145,20 @@ def main():
                             combo = bool(set(device.active_keys()) - META)
                         except OSError:
                             combo = False
-                        detector.meta_down(time.monotonic(), combo)
-                    elif event.value == 0 and detector.meta_up(time.monotonic()):
-                        say("tap")
+                        if detector.meta_down(time.monotonic(), combo):
+                            say("down")
+                    elif event.value == 0:
+                        held = detector.down_at is not None
+                        if detector.meta_up(time.monotonic()):
+                            say("tap")
+                        if held:
+                            say("up")
                 elif event.type == ecodes.EV_KEY and event.value == 1:
-                    detector.other()
+                    if detector.other():
+                        say("spoil")
                 elif event.type == ecodes.EV_REL and event.code in (ecodes.REL_WHEEL, ecodes.REL_HWHEEL):
-                    detector.other()
+                    if detector.other():
+                        say("spoil")
 
 
 if __name__ == "__main__":

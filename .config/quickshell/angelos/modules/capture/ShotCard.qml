@@ -111,6 +111,19 @@ PxBox {
                 text: I18n.t("Править", "Edit")
                 onClicked: ShotEdit.review()
             }
+            // over the windows until closed (services/ShotPins)
+            PxButton {
+                objectName: "shot-pin"
+                enabled: !!ShotEdit.path && !ShotEdit.copyingMasked
+                compact: true
+                kind: "tiny"
+                icon: "pin"
+                text: I18n.t("Закрепить", "Pin")
+                onClicked: {
+                    ShotPins.pin(ShotEdit.path, ShotEdit.screenName);
+                    ShotEdit.dismiss();
+                }
+            }
         }
     }
     HoverHandler {

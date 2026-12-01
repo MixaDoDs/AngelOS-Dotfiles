@@ -8,6 +8,8 @@ binds {
     Mod+S                               repeat=false allow-inhibiting=false hotkey-overlay-title="angelOS: настройки" { spawn-sh "qs -c angelos ipc call angelos settings appearance"; }
     Mod+Shift+Q                         repeat=false hotkey-overlay-title="angelOS: выключение" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos open session"; }
     Mod+Shift+K                         repeat=false hotkey-overlay-title="angelOS: показ нажатых клавиш" { spawn-sh "qs -c angelos ipc call angelos keycast"; }
+    Mod+Slash                           repeat=false hotkey-overlay-title="angelOS: шпаргалка клавиш" { spawn-sh "qs -c angelos ipc call angelos keysheet"; }
+    Mod+Ctrl+W                          repeat=false hotkey-overlay-title="angelOS: выбор обоев" { spawn-sh "qs -c angelos ipc call angelos wallpicker"; }
     Mod+E                               repeat=false hotkey-overlay-title="Файлы" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos files"; }
     XF86AudioRaiseVolume                allow-when-locked=true allow-inhibiting=false { spawn-sh "qs -c angelos ipc call angelos volumeUp"; }
     XF86AudioLowerVolume                allow-when-locked=true allow-inhibiting=false { spawn-sh "qs -c angelos ipc call angelos volumeDown"; }

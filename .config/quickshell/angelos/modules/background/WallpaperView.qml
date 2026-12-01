@@ -14,7 +14,8 @@ Item {
 
     required property string screenName
     readonly property var activeWs: Niri.activeWorkspace(screenName)
-    readonly property string target: Wallpapers.resolve(screenName, activeWs ? activeWs.idx : 1)
+    // the picker's preview (services/WallPicker) first: drawn, not kept
+    readonly property string target: Wallpapers.previewFor(screenName) || Wallpapers.resolve(screenName, activeWs ? activeWs.idx : 1)
     property string shown: ""
     // decoded at the screen's real pixels: Qt reads sourceSize as physical
     // pixels, so logical ones blur the picture on a scaled monitor (issue #18)
@@ -70,8 +71,59 @@ Item {
     property bool configChanged: false
     onConfigKeyChanged: configChanged = true
 
+    // ---- the picker (services/WallPicker) ----
+    // a look while pointing at a card: a short dither, never the full show (and never the gate)
+    property bool quick: false
+    property bool previewShown: false
+    // a pick from a look: the screen goes back to what was up (replayFrom) and the full
+    // transition plays from it, so a pick looks like a change and not like nothing
+    property string replayFrom: ""
+    property string lastCommitted: ""
+    readonly property string committed: Wallpapers.resolve(screenName, activeWs ? activeWs.idx : 1)
+    onCommittedChanged: Qt.callLater(() => root.lastCommitted = root.committed)
+    Connections {
+        target: Wallpapers
+        function onCommitFromPreview(outputs) {
+            if (!outputs.includes(root.screenName) || !root.previewShown)
+                return;
+            root.replayFrom = root.lastCommitted;
+            root.configChanged = true;
+            Qt.callLater(() => root.go(root.target));
+        }
+    }
+
     function go(path) {
         styleIndex = Qt.binding(() => Wallpapers.transitionIndex(Config.wallpaper.transition));
+        quick = false;
+        if (replayFrom) {
+            const old = replayFrom;
+            replayFrom = "";
+            if (old && old !== path) {
+                anim.stop();
+                shown = old;
+                freeFrom();
+                load(toImg, old);
+                progress = 1;
+                configChanged = true;
+            }
+        }
+        const pv = Wallpapers.previewFor(screenName) !== "";
+        const looking = !configChanged && (pv || previewShown);
+        previewShown = pv;
+        if (looking && shown !== "" && shown !== path && Niri.ready && !Motion.still) {
+            quick = true;
+            styleIndex = Wallpapers.transitionIndex("dither");
+            anim.stop();
+            load(fromImg, shown);
+            shown = path;
+            load(toImg, path);
+            progress = 0;
+            if (toImg.status === Image.Ready)
+                anim.start();
+            else
+                waitingForLoad = true;
+            return;
+        }
         // another file of the same wallpaper (day ⇄ night, the screen turned): a change too
         const variant = Wallpapers.settled && Wallpapers.sameSet(shown, path);
         const animate = (configChanged || variant) && styleIndex >= 0 && Niri.ready && shown !== "" && !Motion.still;
@@ -166,6 +218,7 @@ Item {
     onTargetChanged: if (target !== shown && !anim.running)
         Qt.callLater(() => go(target))
     Component.onCompleted: {
+        lastCommitted = committed;
         shown = target;
         load(toImg, target);
         configChanged = false;
@@ -177,7 +230,7 @@ Item {
         property: "progress"
         from: 0
         to: 1
-        duration: Motion.ms(root.verdict ? 800 : Wallpapers.transitionMs(root.styleIndex))
+        duration: Motion.ms(root.quick ? 220 : root.verdict ? 800 : Wallpapers.transitionMs(root.styleIndex))
         easing.type: Easing.Linear
         onFinished: {
             root.freeFrom();

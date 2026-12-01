@@ -82,6 +82,8 @@ JsonAdapter {
         property bool metaTap: true         // a short Meta tap opens Start (Windows-like)
         property int metaTapMs: 400         // longer presses are holds, not taps
         property bool metaTapFullscreen: false // also over fullscreen windows / games
+        property bool keySheetHold: true    // Meta held alone shows the shortcut sheet (services/KeySheet); Mod+/ opens it to stay
+        property int keySheetHoldMs: 800    // how long a hold before it shows
         property var layout: ({})           // {left:[], center:[], right:[]}; empty = defaults
         property var hidden: []             // widget ids removed from the bar
         property string trayTint: "accent"  // off | mono | accent — recolor tray icons to the theme
@@ -96,6 +98,9 @@ JsonAdapter {
     }
 
     property JsonObject wallpaper: JsonObject {
+        property string pickerSource: "wallhaven" // the picker's «Find»: wallhaven | packs | github (services/WallPicker)
+        property string pickerRepo: ""      // the last GitHub repository of wallpapers looked at
+        property var recent: []             // the picker's «Недавние»: the last wallpapers put up, newest first
         property string dir: "~/Pictures"
         property string fallback: ""
         property var outputs: ({})          // "DP-1" -> path
@@ -376,6 +381,8 @@ JsonAdapter {
         property bool hearts: true          // floating pixel hearts
         property bool reactions: true       // hearts on typing, a broken heart on a mistake, a burst on unlock
         property bool indicators: true      // Caps Lock, layout, battery, time locked, missed notifications
+        property bool notifs: true          // the notifications that came while locked, a stack under the indicators (modules/lock/LockNotifs)
+        property bool notifsText: false     // …with their text (else the app and who only; never on air)
         property bool logo: true            // the angelOS logo above the clock
         property bool stream: false         // NGO stream overlay: LIVE badge, viewers, cute chat
         property string streamTitle: ""      // "" = "angel is on a break" 
@@ -456,6 +463,12 @@ JsonAdapter {
         property string recordCodec: "auto" // auto (NVENC on NVIDIA, else VA-API, else x264) | nvenc | vaapi | x264
         property bool replay: false         // instant replay: the last seconds of the main screen kept in memory, Mod+Alt+G saves them (services/Capture)
         property int replaySec: 30
+        // the webcam's bubble over our screen recordings (extras/cam-bubble, services/Capture): inside
+        // the recorded region, never on a streamed screen while OBS is on air (OBS has its camera)
+        property bool recordCam: false
+        property string camShape: "circle"  // circle | square | wide
+        property bool camMirror: true
+        property string camDevice: ""       // a QtMultimedia camera id; "" = the default one
         property string mediafixDir: ""     // "" = ~/Videos/MediaFix — «Prepare for DaVinci Resolve» (extras/mediafix: Strata, Nautilus, Quick Look's «for editing»)
         property int discordMb: 20          // «≤20 MB for Discord» (services/VideoGrab): the size a video is squeezed under
         property bool timelapse: false      // the day's timelapse: gpu-screen-recorder writes the main screen at a frame a second, glued at midnight (services/Timelapse)
@@ -490,6 +503,8 @@ JsonAdapter {
         property bool angelEar: true        // services/Bass hears through angel-ear; without the program, cava (Settings → Music and rhythm)
         property string terminal: "kitty"
         property bool convertRing: true     // Shift + right click on files in Strata: the conversion ring (services/Convert)
+        property bool askpass: true         // the keyring's and GPG's password questions in angelOS's own window (services/AskPass)
+        property bool phoneLink: true       // the real phone through KDE Connect + adb/scrcpy: the «Телефон» window (services/PhoneLink)
         property string fileManager: ""     // the Start menu's «Files»; "" = the default one (xdg-open: Strata)
         property string monitor: "auto"
         property string monitorProgram: ""
@@ -830,10 +845,11 @@ JsonAdapter {
         property bool browserBridge: true   // the browsers' download percent: their small extension (scripts/browser-downloads.py)
     }
 
-    // the mini island (services/Island, scripts/island): links open in a small browser of its own
+    // the mini island (services/Island, scripts/island): links open in a small browser of its own, or Helium's
     property JsonObject island: JsonObject {
         property bool enabled: true         // links from Circle, the clipboard, notifications open there (else the browser)
         property var size: []               // [w, h] once the user resized it (else landscape 960×640, fitted to the screen)
+        property var helium: []             // sites ("youtube.com") whose links open in Helium's own app window (the island's "Log in with Helium")
     }
 
     // the screenshot = Circle to Search / Live Text (services/CircleSearch, Mod+Shift+S / Print; Settings → Screenshots)

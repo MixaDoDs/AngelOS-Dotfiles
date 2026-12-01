@@ -15,6 +15,8 @@ Type=simple
 # the environment niri gives the programs it starts (see scripts/session-env.py)
 EnvironmentFile=-%t/angelos/session.env
 Environment=ANGELOS_SERVICE=1
+# the cover over the half-built desktop until the new shell is ready (extras/boot-cover)
+ExecStartPre=-"@BIN@" cover
 ExecStart="@BIN@" run
 # a clean exit through Quickshell (its helper processes go with it) …
 ExecStop="@BIN@" quit $MAINPID
