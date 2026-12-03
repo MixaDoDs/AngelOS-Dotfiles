@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.config
 
 // Win98-style bevelled box. raised by default, `sunken` for inputs/pressed.
@@ -15,6 +16,7 @@ Item {
     property int bevel: settingsSkin === "windose" ? Math.max(1, Math.floor(Theme.u / 2)) : Theme.u
     property bool sunken: false
     property bool outline: true
+    property int cornerStep: 0           // optional two-step pixel corners
     property bool flat: settingsSkin === "windose" || p5 || (Theme.zine && !hell)
     property bool shadow: false
     property int shadowSize: Theme.u * 2
@@ -45,41 +47,72 @@ Item {
     }
 
     Rectangle {
+        visible: root.cornerStep === 0
         anchors.fill: parent
         color: root.color
         border.width: root.ob
         border.color: root.edgeColor
     }
+    Loader {
+        active: root.cornerStep > 0
+        anchors.fill: parent
+        sourceComponent: Shape {
+            ShapePath {
+                fillColor: root.color
+                strokeColor: root.edgeColor
+                strokeWidth: root.ob || -1
+                joinStyle: ShapePath.MiterJoin
+
+                PathPolyline {
+                    path: {
+                        const step = root.cornerStep;
+                        const edge = root.ob / 2;
+                        const w = root.width - 2 * edge;
+                        const h = root.height - 2 * edge;
+                        // Upper-left, then mirror it around the other three corners.
+                        const corner = [[0, 2], [1, 2], [1, 1], [2, 1], [2, 0]];
+                        const reverse = corner.slice().reverse();
+                        const points = corner.map(([x, y]) => Qt.point(edge + x * step, edge + y * step));
+                        return points.concat(
+                            reverse.map(([x, y]) => Qt.point(edge + w - x * step, edge + y * step)),
+                            corner.map(([x, y]) => Qt.point(edge + w - x * step, edge + h - y * step)),
+                            reverse.map(([x, y]) => Qt.point(edge + x * step, edge + h - y * step)),
+                            points[0]);
+                    }
+                }
+            }
+        }
+    }
     Rectangle {
         visible: !root.flat
-        x: root.ob
+        x: root.ob + root.cornerStep
         y: root.ob
-        width: root.width - 2 * root.ob
+        width: root.width - 2 * x
         height: root.bevel
         color: root.sunken ? root.loColor : root.hiColor
     }
     Rectangle {
         visible: !root.flat
         x: root.ob
-        y: root.ob
+        y: root.ob + root.cornerStep
         width: root.bevel
-        height: root.height - 2 * root.ob
+        height: root.height - 2 * y
         color: root.sunken ? root.loColor : root.hiColor
     }
     Rectangle {
         visible: !root.flat
-        x: root.ob + root.bevel
+        x: root.ob + Math.max(root.bevel, root.cornerStep)
         y: root.height - root.ob - root.bevel
-        width: root.width - 2 * root.ob - root.bevel
+        width: root.width - x - root.ob - root.cornerStep
         height: root.bevel
         color: root.sunken ? root.hiColor : root.loColor
     }
     Rectangle {
         visible: !root.flat
         x: root.width - root.ob - root.bevel
-        y: root.ob + root.bevel
+        y: root.ob + Math.max(root.bevel, root.cornerStep)
         width: root.bevel
-        height: root.height - 2 * root.ob - root.bevel
+        height: root.height - y - root.ob - root.cornerStep
         color: root.sunken ? root.hiColor : root.loColor
     }
 

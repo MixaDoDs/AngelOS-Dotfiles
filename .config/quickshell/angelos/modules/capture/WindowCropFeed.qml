@@ -17,22 +17,23 @@ Scope {
     property bool failed: false
 
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR")
+    readonly property string cropArg: crop ? [crop.x, crop.y, crop.w, crop.h].join(",") : ""
     property string directory: ""
     property bool stopping: false
     property bool ready: false
 
-    function update() {
-        if (!ready)
-            return;
-        if (!requested) {
-            deadline.stop();
-            frameUrl = "";
-            if (reader.running) {
-                stopping = true;
-                reader.running = false;
-            }
-            return;
+    function clear() {
+        deadline.stop();
+        frameUrl = "";
+        if (reader.running) {
+            stopping = true;
+            reader.running = false;
         }
+    }
+
+    function update() {
+        if (!ready || !requested)
+            return;
         if (failed || stopping || reader.running || (once && frameUrl))
             return;
         if (!directory) {
@@ -46,8 +47,8 @@ Scope {
         }
         const args = ["niri", "window-crop", "--id", String(windowId), "--directory", directory,
             "--max-width", String(maxWidth), "--max-height", String(maxHeight)];
-        if (crop)
-            args.push("--crop", [crop.x, crop.y, crop.w, crop.h].join(","));
+        if (cropArg)
+            args.push("--crop", cropArg);
         if (once)
             args.push("--once");
         reader.command = args;
@@ -56,8 +57,18 @@ Scope {
     }
 
     onRequestedChanged: {
-        if (requested)
+        if (requested) {
             failed = false;
+        } else if (ready) {
+            clear();
+        }
+        update();
+    }
+    onCropArgChanged: {
+        if (!ready)
+            return;
+        clear();
+        failed = false;
         update();
     }
     Component.onCompleted: {

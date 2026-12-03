@@ -79,6 +79,7 @@ PxPage {
         enabled: entry.enabled
         opacity: entry.fade
         stackControls: true
+        pixelLayout: root.pixelLayout
         Connections {
             target: row.entry
             function onShowPreview(value, caption) {
@@ -115,6 +116,7 @@ PxPage {
             PxSegmented {
                 spacing: choiceControls.spacing
                 buttonWidthLimit: choiceControls.width
+                balanceFour: root.pixelLayout
                 visible: !r.entry.combo
                 model: r.entry.combo ? [] : r.entry.model
                 currentValue: r.entry.currentValue

@@ -62,7 +62,8 @@ Item {
     onLiveWantsChanged: if (has)
         keptWants = liveWants
     readonly property bool wants: has ? liveWants : !face && faceTwin ? faceTwin.wants : keptWants
-    readonly property bool dragging: DesktopWidgets.drag.uid === uid
+    readonly property var groupOrigin: DesktopWidgets.drag.group ? DesktopWidgets.drag.group[uid] : null
+    readonly property bool dragging: DesktopWidgets.drag.uid === uid || !!groupOrigin
     // window | plate | none (DesktopWidgets.frameOf); the macOS card has its own
     readonly property string frameKind: DesktopWidgets.frameOf(widget)
     readonly property bool windowed: !mac && frameKind === "window"
@@ -161,11 +162,16 @@ Item {
     height: frame ? Math.round(frame.height * zoom) : 0
     // where it was put (negative: from the right or the bottom), then clear of the widgets
     // before it (DesktopWidgets.settledPlace: sizes grow with the art pixel and the fonts)
-    readonly property point place: widget ? DesktopWidgets.settledPlace(uid, screenName, clampX(widget.x < 0 ? area.width + widget.x - width : widget.x), clampY(widget.y < 0 ? area.height + widget.y - height : widget.y), width, height, area.width, area.height) : Qt.point(0, 0)
+    readonly property point wantedPlace: widget ? Qt.point(clampX(widget.x < 0 ? area.width + widget.x - width : widget.x),
+        clampY(widget.y < 0 ? area.height + widget.y - height : widget.y)) : Qt.point(0, 0)
+    readonly property point place: widget ? DesktopWidgets.settledPlace(uid, screenName,
+        wantedPlace.x, wantedPlace.y, width, height, area.width, area.height) : Qt.point(0, 0)
     // Show the exact landing place during a drag; otherwise the release jumps from the
     // pointer's free position to the grid line (or away from a neighbouring widget).
-    readonly property point dragPlace: dragging ? DesktopWidgets.settledPlace(uid, screenName,
-        DesktopWidgets.drag.x, DesktopWidgets.drag.y, width, height, area.width, area.height) : Qt.point(0, 0)
+    readonly property point dragPlace: groupOrigin
+        ? Qt.point(groupOrigin.x + DesktopWidgets.drag.offset.x, groupOrigin.y + DesktopWidgets.drag.offset.y)
+        : dragging ? DesktopWidgets.settledPlace(uid, screenName,
+            DesktopWidgets.drag.x, DesktopWidgets.drag.y, width, height, area.width, area.height) : Qt.point(0, 0)
     x: dragging ? dragPlace.x : place.x
     y: dragging ? dragPlace.y : place.y
     // in a layered wallpaper (the face's `sceneWall`, widgets/SceneWall) the face stands between
@@ -224,18 +230,21 @@ Item {
     // macOS card in edit mode (MacWidgetCard.dragArea) ----
     property point dragStart
     property point dragOrigin
-    function endDrag() {
+    function endDrag(canceled) {
         const d = DesktopWidgets.drag;
         if (d.uid !== uid)
             return;
-        if (Math.abs(d.x - dragOrigin.x) + Math.abs(d.y - dragOrigin.y) > 1)
+        if (d.group) {
+            if (!canceled)
+                DesktopWidgets.moveGroup(d);
+        } else if (Math.abs(d.x - dragOrigin.x) + Math.abs(d.y - dragOrigin.y) > 1) {
             DesktopWidgets.move(uid, dragPlace.x, dragPlace.y);
+        }
         // the saved position is already in place, stop following the pointer
-        Qt.callLater(() => DesktopWidgets.drag = {
-                "uid": "",
-                "x": 0,
-                "y": 0
-            });
+        Qt.callLater(() => {
+            if (DesktopWidgets.drag === d)
+                DesktopWidgets.drag = {uid: "", x: 0, y: 0};
+        });
     }
     Connections {
         target: host.grip
@@ -249,34 +258,33 @@ Item {
             host.interactionStarted();
             host.dragStart = host.grip.mapToItem(host.area, m.x, m.y);
             host.dragOrigin = Qt.point(host.x, host.y);
-            DesktopWidgets.drag = {
-                "uid": host.uid,
-                "x": host.x,
-                "y": host.y,
-                "w": host.width,
-                "h": host.height,
-                "screen": host.screenName
-            };
+            DesktopWidgets.startDrag(host.uid, host.screenName, host.x, host.y, host.width, host.height);
         }
         function onPositionChanged(m) {
-            if (!host.dragging)
+            if (DesktopWidgets.drag.uid !== host.uid)
                 return;
             const p = host.grip.mapToItem(host.area, m.x, m.y);
+            const dx = p.x - host.dragStart.x;
+            const dy = p.y - host.dragStart.y;
+            if (DesktopWidgets.drag.group) {
+                DesktopWidgets.updateGroupDrag(dx, dy, host.area.width, host.area.height);
+                return;
+            }
             DesktopWidgets.drag = {
                 "uid": host.uid,
-                "x": host.clampX(host.dragOrigin.x + p.x - host.dragStart.x),
-                "y": host.clampY(host.dragOrigin.y + p.y - host.dragStart.y),
+                "x": host.clampX(host.dragOrigin.x + dx),
+                "y": host.clampY(host.dragOrigin.y + dy),
                 "w": host.width,
                 "h": host.height,
                 "screen": host.screenName
             };
         }
         function onReleased() {
-            host.endDrag();
+            host.endDrag(false);
         }
         // the grab was taken mid-drag (hot corner, a compositor grab)
         function onCanceled() {
-            host.endDrag();
+            host.endDrag(true);
         }
         function onDoubleClicked() {
             DesktopWidgets.toggleEdit(host.screenName);

@@ -26,6 +26,7 @@ Item {
     property int itemHeight: Theme.u * 15
     readonly property bool above: BarLayout.edge === "bottom"
     readonly property bool hellInk: BarLayout.hell
+    readonly property bool pixelBar: above && !vertical && !hellInk && Config.settingsUi.skin === "classic"
     // where a section's widgets really are, in its own coordinates: [from, to] or null (a
     // stretched "Windows" counts as wide as its buttons)
     function usedRange(sec) {
@@ -86,6 +87,7 @@ Item {
     readonly property var layout: BarLayout.effective
     readonly property bool lyricsShown: BarLayout.has("lyrics") && Config.lyrics.enabled && Lyrics.visibleToggle && Lyrics.hasLyrics && Lyrics.placeOn(screenName) === "bar"
     readonly property int gap: Theme.u * 4
+    readonly property int edgeInset: pixelBar ? Theme.gap : Theme.u * 2
 
     Component.onCompleted: Shell.barViews[screenName] = root
     Component.onDestruction: {
@@ -194,7 +196,7 @@ Item {
         BarSection {
             id: right
             anchors.right: parent.right
-            anchors.rightMargin: Theme.u * 2
+            anchors.rightMargin: root.edgeInset
             anchors.verticalCenter: parent.verticalCenter
             ids: root.vertical ? [] : root.layout.right
             bar: root
@@ -205,23 +207,23 @@ Item {
         BarSection {
             id: center
             anchors.verticalCenter: parent.verticalCenter
-            x: parent.centered ? Theme.u * 2 : Math.round(Math.max(leftNeed, Math.min(parent.mid - width / 2, right.x - root.gap - width)))
+            x: parent.centered ? root.edgeInset : Math.round(Math.max(leftNeed, Math.min(parent.mid - width / 2, right.x - root.gap - width)))
             ids: root.vertical ? [] : root.layout.center
             bar: root
             // widest centred run that still leaves room for the left side (+ a few task buttons) and the right side
-            readonly property real leftNeed: Theme.u * 2 + left.implicitWidth + (parent.tasksLeft ? (root.compact ? Theme.u * 4 : Theme.u * 44) : 0) + root.gap
+            readonly property real leftNeed: root.edgeInset + left.implicitWidth + (parent.tasksLeft ? (root.compact ? Theme.u * 4 : Theme.u * 44) : 0) + root.gap
             // the lyrics box takes the song's longest line, up to all the room between the sides
             // (centred taskbar: the room left of the centred group)
-            lyricsMax: parent.centered ? Math.max(0, left.x - root.gap - Theme.u * 2 - (root.layout.center.filter(id => id !== "runner").length > 1 ? Theme.u * 60 : 0)) : Math.max(0, Math.min(parent.width * 0.6, right.x - root.gap - leftNeed - (root.layout.center.filter(id => id !== "runner").length > 1 ? Theme.u * 60 : 0)))
+            lyricsMax: parent.centered ? Math.max(0, left.x - root.gap - root.edgeInset - (root.layout.center.filter(id => id !== "runner").length > 1 ? Theme.u * 60 : 0)) : Math.max(0, Math.min(parent.width * 0.6, right.x - root.gap - leftNeed - (root.layout.center.filter(id => id !== "runner").length > 1 ? Theme.u * 60 : 0)))
         }
 
         BarSection {
             id: left
             anchors.verticalCenter: parent.verticalCenter
             // left: from the edge to the lyrics; centred: as wide as it needs, in the middle
-            readonly property real room: right.x - root.gap - Theme.u * 2
-            readonly property real centeredX: Math.round(Math.max(Theme.u * 2, Math.min((parent.width - width) / 2, right.x - root.gap - width)))
-            x: parent.centered ? centeredX : Theme.u * 2
+            readonly property real room: Math.max(0, right.x - root.gap - root.edgeInset)
+            readonly property real centeredX: Math.round(Math.max(root.edgeInset, Math.min((parent.width - width) / 2, right.x - root.gap - width)))
+            x: parent.centered ? centeredX : root.edgeInset
             width: parent.centered ? Math.min(implicitWidth, room) : Math.max(implicitWidth, (center.implicitWidth > 0 && center.visible ? center.x : right.x - Theme.u * 6) - root.gap - x)
             ids: root.vertical ? [] : root.layout.left
             bar: root

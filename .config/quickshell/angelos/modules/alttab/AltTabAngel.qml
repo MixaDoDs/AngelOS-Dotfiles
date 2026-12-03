@@ -22,6 +22,7 @@ Item {
         title: I18n.exe("alt+tab")
         icon: "layers"
         compact: true
+        cornerStep: Config.windows.pixelCorners ? 2 : 0
         closable: false
         translucent: true
         implicitWidth: grid.width + chrome * 2 + bodyPadding * 2
@@ -82,7 +83,6 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: AltTab.select(card.index)
                             onClicked: {
                                 AltTab.select(card.index);
                                 AltTab.commit();

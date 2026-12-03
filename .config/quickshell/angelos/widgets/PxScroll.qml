@@ -12,6 +12,10 @@ Item {
     // false: as tall as its content, the wheel and drags go to the scroll it sits in (a part
     // of a settings page put together from groups, ComposedPage)
     property bool scrolls: true
+    property bool compactScrollbar: false
+    property bool reserveScrollbar: false
+    readonly property int scrollbarWidth: Theme.u * (compactScrollbar ? 3 : 8)
+    readonly property int scrollbarGutter: scrollbarWidth + Theme.u * 3
     // a resize: the content follows the width at most every `widthLag` ms (0: each step) and
     // exactly when it ends: the edge moves every frame, the content is laid out a few times a
     // second (a Settings page: laying it all out again each pixel is what made a resize stutter)
@@ -89,7 +93,7 @@ Item {
     Flickable {
         id: flick
         anchors.fill: parent
-        anchors.rightMargin: root.barVisible ? bar.width + Theme.u * 3 : 0
+        anchors.rightMargin: root.reserveScrollbar || root.barVisible ? root.scrollbarGutter : 0
         clip: true
         contentWidth: root.widthLag > 0 ? root.laidWidth : width
         // the content a moment wider than the view doesn't make it scroll sideways
@@ -127,7 +131,15 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: Theme.u * 8
+        width: root.scrollbarWidth
+        Binding on flat {
+            when: root.compactScrollbar
+            value: true
+        }
+        Binding on bevel {
+            when: root.compactScrollbar
+            value: Math.max(1, Math.floor(Theme.u / 2))
+        }
         sunken: true
         color: root.trackColor
 
@@ -138,10 +150,20 @@ Item {
             height: Math.max(Theme.u * 12, (parent.height - bar.inset * 2) * flick.visibleArea.heightRatio)
             y: (parent.height - bar.inset * 2 - height) * (flick.contentY / Math.max(1, flick.contentHeight - flick.height))
             color: handleMouse.pressed ? Theme.accent : root.handleColor
+            Binding on flat {
+                when: root.compactScrollbar
+                value: true
+            }
+            Binding on outline {
+                when: root.compactScrollbar
+                value: false
+            }
 
             MouseArea {
                 id: handleMouse
                 anchors.fill: parent
+                anchors.leftMargin: root.compactScrollbar ? -bar.inset : 0
+                anchors.rightMargin: anchors.leftMargin
                 property real startY
                 property real startContent
                 onPressed: m => {

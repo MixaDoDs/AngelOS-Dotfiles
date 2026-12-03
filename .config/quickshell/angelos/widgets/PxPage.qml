@@ -44,6 +44,8 @@ PxScroll {
     // the settings page this is (plugin pages and the home tiles have nothing to reset)
     // the Settings window it is in (there can be several): its page and sub-page
     readonly property var view: Shell.settingsViewFor(root.parent)
+    readonly property bool pixelLayout: fluent && !!view && view.pixelLayout === true
+    reserveScrollbar: pixelLayout && !embedded
     readonly property var nav: Shell.settingsNavFor(root.parent)
     property string pageId: partOf || nav.settingsPage
     readonly property var changed: SettingsKeys.loaded ? SettingsKeys.changedOn(pageId) : []

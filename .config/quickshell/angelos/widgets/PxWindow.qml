@@ -29,6 +29,7 @@ Item {
     property bool maximizable: false
     property bool translucent: true
     property bool compact: false
+    property int cornerStep: 0
     property bool decor: true
     property bool titleRow: true           // false: the bar is bare, the host draws its own (the Halo)
     property bool active: true
@@ -50,6 +51,7 @@ Item {
     PxBox {
         id: frame
         anchors.fill: parent
+        cornerStep: root.cornerStep
         hell: root.hell
         color: root.windose ? Theme.windosePaper : root.streamSkin ? Theme.streamBg : root.hell && root.bodyColor.a > 0 ? Theme.hellPanel : root.bodyColor
         edgeColor: root.windose ? Theme.windoseLine : root.hell ? Theme.hellEdge : Theme.edge

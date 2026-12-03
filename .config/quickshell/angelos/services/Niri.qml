@@ -134,6 +134,8 @@ Singleton {
     readonly property string layoutName: keyboardLayouts[currentLayout] || ""
     readonly property string layoutShort: shortLayout(layoutName)
 
+    signal windowsReset()  // a complete IPC snapshot at the start of an event stream
+
     // emitted only after the initial state arrived (never on startup)
     signal workspaceActivated(var ws, bool focused)
     // a hidden workspace came to the front (scrolled to, the overview): services/Minimize
@@ -513,6 +515,7 @@ Singleton {
                 const f = d.windows.find(w => w.is_focused);
                 focusedWindowId = f ? f.id : -1;
             }
+            windowsReset();
             break;
         case "WindowOpenedOrChanged":
             if (_isCast(d.window) || d.window.id === castWindowId) {

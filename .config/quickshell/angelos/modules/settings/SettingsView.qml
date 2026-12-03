@@ -151,6 +151,7 @@ Item {
     // the Windows 11 look: a category with several pages has a page of its own ("cat:<id>",
     // CategoryPage), sub-pages unfold in place (PxGroup), every setting is a card (SettingRow)
     readonly property bool fluent: viewId === "win11" || viewId === "mac" || viewId === "serp"  // serp-skin
+    readonly property bool pixelLayout: skin === "classic" && !p5 && !hellDress && viewId === "win11"
     readonly property var viewItem: viewLoader.item
     // a folder of icons / the tiles: "home" is the view's own screen, no page on it
     readonly property bool hasHome: viewId === "controlpanel" || viewId === "tiles"
@@ -642,8 +643,11 @@ Item {
                 p5Loader.item.searchFocus = true;
             return;
         }
-        if (win.settingsNav.settingsOpen)
+        if (win.settingsNav.settingsOpen) {
+            if (asked === true && viewItem && viewItem.revealSearch)
+                viewItem.revealSearch();
             searchInput.focusField();
+        }
     }
     function acceptGhost() {
         if (!ghost)
@@ -669,6 +673,8 @@ Item {
             win.settingsNav.settingsPage = r.page;
         if (r.kind === "page")
             win.settingsNav.settingsSub = "";
+        if (viewItem && viewItem.narrow && viewItem.revealSearch)
+            focusNav();
     }
     // the found setting: on the page (a visible one) or anywhere in it (`any`)
     function findItem(item, r, any) {
@@ -1080,7 +1086,8 @@ Item {
             width: parent.width
             kind: win.viewItem && win.viewItem.searchBig ? "title" : "body"
             icon: "search"
-            placeholder: win.viewItem && win.viewItem.searchBig ? I18n.t("Что настроить?", "What would you like to change?") : I18n.t("Поиск", "Search")
+            placeholder: win.viewId === "win11" ? I18n.t("Поиск настроек", "Search settings")
+                : win.viewItem && win.viewItem.searchBig ? I18n.t("Что настроить?", "What would you like to change?") : I18n.t("Поиск", "Search")
             onEdited: {
                 win.query = text;
                 win.sel = 0;
@@ -1122,6 +1129,9 @@ Item {
                     e.accepted = true;
                 } else if (e.key === Qt.Key_Escape && win.showHistory) {
                     win.historyAsked = false;
+                    e.accepted = true;
+                } else if (e.key === Qt.Key_Escape && win.viewItem && win.viewItem.narrow && win.viewItem.revealSearch) {
+                    win.focusNav();
                     e.accepted = true;
                 }
             }
@@ -1176,6 +1186,7 @@ Item {
         }
         PxScroll {
             id: resultsBox
+            reserveScrollbar: win.pixelLayout
             anchors.fill: parent
             contentHeight: resultCol.implicitHeight
             Column {

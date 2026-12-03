@@ -24,7 +24,10 @@ Item {
     // a hairline between rows, the label regular
     readonly property bool mac: settingsSkin === "goldengate"
     property bool stackControls: false
-    readonly property bool stacked: streamLayout || (stackControls && width < Theme.fit(160))
+    property bool pixelLayout: false
+    readonly property bool stacked: streamLayout || (stackControls && width < Theme.fit(pixelLayout ? 220 : 160))
+    readonly property int stackedPadding: pixelLayout ? Theme.u * 3 : Theme.gap / 2
+    readonly property int stackedGap: pixelLayout || streamLayout ? Theme.u * 3 : Theme.gap
     readonly property int rightInset: mac ? Theme.pad : fluent || classicLike ? 0 : Theme.pad
     property int labelWidth: streamLayout ? width - Theme.u * 10 : stacked ? width - labels.x - rightInset : Math.min(Theme.u * 120, width * 0.45)
     default property alias control: slot.data
@@ -39,7 +42,7 @@ Item {
         if (streamLayout)
             return content + Theme.u * 12;
         if (stacked)
-            return content + Theme.gap * 2;
+            return content + stackedPadding * 2 + stackedGap;
         if (fluent)
             return Math.max(Theme.fit(mac ? 20 : 17), content + Theme.u * (mac ? 8 : 6));
         return content + Theme.u * (settingsSkin === "windose" ? 8 : 2);
@@ -121,7 +124,7 @@ Item {
         id: labels
         x: root.mac ? Theme.u * 5 : root.fluent || root.classicLike ? 0 : Theme.u * 6
         width: root.labelWidth
-        y: root.streamLayout ? Theme.gap : root.stacked ? Theme.gap / 2 : (root.rowHeight - implicitHeight) / 2
+        y: root.streamLayout ? Theme.gap : root.stacked ? root.stackedPadding : (root.rowHeight - implicitHeight) / 2
         PxText {
             id: labelText
             width: parent.width - (root.isNew ? newStar.width + Theme.u * 3 : 0)
@@ -149,7 +152,7 @@ Item {
         readonly property bool fixedWidth: true // PxToggle wraps its label to fit
         x: root.stacked ? labels.x : labels.x + root.labelWidth + Theme.u * (root.fluent ? 5 : root.classicLike ? 6 : 12)
         width: root.stackControls ? Math.max(0, root.width - x - root.rightInset) : root.width - x - root.rightInset
-        y: root.stacked ? labels.y + labels.implicitHeight + (root.streamLayout ? Theme.u * 3 : Theme.gap) : (root.rowHeight - height) / 2
+        y: root.stacked ? labels.y + labels.implicitHeight + root.stackedGap : (root.rowHeight - height) / 2
         height: childrenRect.height
     }
     Loader {

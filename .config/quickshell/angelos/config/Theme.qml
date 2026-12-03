@@ -640,8 +640,8 @@ Singleton {
     readonly property bool zine: !night && !macLook
     readonly property real shadowAlpha: zine ? (dayLook && dayLook.shadowAlpha || 1) : dark ? 0.55 : 0.35
     // the Win10 skin (Config.settingsUi.skin "win10", the 2026-10-27 references): angelOS classic
-    // with Windows 10's taskbar buttons, RetroUI's bubbles, hard shadows and striped progress, and
-    // Start as tiles (StartTiles); the paradise only — hell and Golden Gate keep their own
+    // with RetroUI's bubbles, hard shadows, striped progress and Start tiles (StartTiles).
+    // The paradise only — hell and Golden Gate keep their own.
     readonly property bool win10: Config.ready && Config.settingsUi.skin === "win10" && !hell && !macLook
     // the shell's own windows and menus (PxWindow, MenuLook): Win10's is a hard shadow stepped off
     // down-right, solid like RetroUI's; else the soft one
@@ -652,6 +652,9 @@ Singleton {
     readonly property real panelAlpha: Math.min(dayLook && dayLook.alpha || 1, Config.appearance.blur ? Config.appearance.opacity : 1)
     readonly property color panel: Qt.alpha(face, panelAlpha)
     readonly property color panelAlt: Qt.alpha(faceAlt, panelAlpha)
+    readonly property color pixelHover: mix(face, text, highContrast ? 0.18 : 0.08)
+    readonly property color pixelSelected: mix(face, accent, highContrast ? 0.33 : 0.20)
+    readonly property color pixelDivider: mix(face, text, highContrast ? 0.55 : 0.23)
 
     // Settings skins take their colours from the active palette, including wallpaper colours.
     readonly property color ngoPink: accent

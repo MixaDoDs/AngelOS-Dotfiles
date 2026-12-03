@@ -4,12 +4,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "DesktopPlacement.js" as Placement
 
 // Widgets on the wallpaper: which, where, with what settings. Dragged by their title bar.
 Singleton {
     id: root
 
     property bool editMode: false
+    property var selectedUids: []
     // the screen edit mode was asked on: its bar (EditBarWindow) shows there, over the windows
     property string editScreen: ""
     property string _editFrom: ""
@@ -18,6 +20,9 @@ Singleton {
         editMode = !editMode;
     }
     onEditModeChanged: {
+        selectedUids = [];
+        if (drag.group)
+            drag = {uid: "", x: 0, y: 0};
         if (editMode)
             editScreen = _editFrom || Pointer.screen || (Shell.focusedScreen ? Shell.focusedScreen.name : "") || Shell.primaryName;
         _editFrom = "";
@@ -278,6 +283,71 @@ Singleton {
             "x": 0,
             "y": 0
         })
+    readonly property var groupOrigins: drag.group || null
+
+    function startDrag(uid, screen, x, y, w, h) {
+        const next = {uid, screen, x, y, w, h};
+        if (editMode && selectedUids.includes(uid)) {
+            const members = {};
+            const obstacles = [];
+            for (const id of uidsFor(screen)) {
+                const face = faces[id];
+                if (!face || !face.visible || face.width <= 0 || face.height <= 0)
+                    continue;
+                const bounds = {x: face.x, y: face.y, width: face.width, height: face.height};
+                if (selectedUids.includes(id))
+                    members[id] = bounds;
+                else
+                    obstacles.push(bounds);
+            }
+            if (members[uid] && Object.keys(members).length > 1) {
+                next.group = members;
+                next.obstacles = obstacles;
+                next.offset = Qt.point(0, 0);
+            }
+        } else if (editMode && selectedUids.length) {
+            selectedUids = [];
+        }
+        drag = next;
+    }
+
+    function updateGroupDrag(dx, dy, width, height) {
+        const d = drag;
+        const offset = Placement.groupOffset(Object.values(d.group), d.obstacles, dx, dy,
+            width, height, snapOn ? gridPx : 1, gutter);
+        if (offset && (offset.x !== d.offset.x || offset.y !== d.offset.y)
+                && groupFits(d, offset, width, height))
+            drag = Object.assign({}, d, {offset});
+    }
+
+    // A neighbour may be sitting away from its saved slot because a selected widget
+    // occupied it. Check the settled layout at the new positions before showing a drop.
+    function groupFits(d, offset, width, height) {
+        const placed = {};
+        for (const uid of uidsFor(d.screen)) {
+            const face = faces[uid];
+            if (!face || !face.visible || face.width <= 0 || face.height <= 0)
+                continue;
+            const member = d.group[uid];
+            const x = member ? member.x + offset.x : face.wantedPlace.x;
+            const y = member ? member.y + offset.y : face.wantedPlace.y;
+            const p = settledPlace(uid, d.screen, x, y, face.width, face.height, width, height, placed);
+            const bounds = {x: p.x, y: p.y, width: face.width, height: face.height};
+            if (member && (p.x !== x || p.y !== y || Object.values(placed).some(r => Placement.intersects(bounds, r, gutter))))
+                return false;
+            placed[uid] = bounds;
+        }
+        return true;
+    }
+
+    function moveGroup(d) {
+        if (!d.offset.x && !d.offset.y)
+            return;
+        _save((Config.desktop.widgets || []).map(w => {
+            const member = d.group[w.uid];
+            return member ? Object.assign({}, w, {x: member.x + d.offset.x, y: member.y + d.offset.y}) : w;
+        }));
+    }
     function registerHost(uid, item) {
         const m = Object.assign({}, hosts);
         m[uid] = item;
@@ -575,7 +645,7 @@ Singleton {
     // With the grid on, every place it gives is on the grid's lines: the wish itself, the edges of
     // the screen and the places next to the others (a widget is a whole number of cells less the
     // gutter, fit(), so the one next to a neighbour starts on a line again).
-    function settledPlace(uid, screen, x, y, w, h, aw, ah) {
+    function settledPlace(uid, screen, x, y, w, h, aw, ah, projected) {
         const gap = gutter;
         const grid = snapOn;
         const g = gridPx;
@@ -590,8 +660,9 @@ Singleton {
             if (screenOf(o) !== screen)
                 continue;
             const f = faces[o.uid];
-            if (f && f.visible && f.width > 0)
-                before.push([f.x, f.y, f.width, f.height]);
+            const bounds = projected ? projected[o.uid] : (groupOrigins && groupOrigins[o.uid]) || f;
+            if (f && f.visible && bounds && bounds.width > 0)
+                before.push([bounds.x, bounds.y, bounds.width, bounds.height]);
         }
         const free = (px, py) => !before.some(r => px < r[0] + r[2] + gap && px + w + gap > r[0] && py < r[1] + r[3] + gap && py + h + gap > r[1]);
         if (free(x, y))

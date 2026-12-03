@@ -30,6 +30,8 @@ Item {
     // the hell bar (BarItem): flat buttons with the one plate rule, the focused window's the
     // active plate, app icons in the circle's ramp
     property bool barInk: false
+    property bool pixelBar: false
+    readonly property bool pixelTasks: !barInk && (pixelBar || Theme.win10)
     readonly property var ws: Niri.activeWorkspace(screenName)
     // the windows of the desktop in front, and the ones minimized on this screen (dimmed, a click
     // brings one back — as Windows' taskbar keeps them); in Desktop every desk's of this screen;
@@ -378,6 +380,10 @@ Item {
                     readonly property bool ghost: !win
                     readonly property bool group: wins.length > 1
                     readonly property bool held: root.dragKey === appKey
+                    readonly property var entry: ghost ? DesktopEntries.byId(appKey) || DesktopEntries.heuristicLookup(appKey) : null
+                    readonly property string title: win ? Niri.titleOf(win) || win.app_id || "?" : entry ? entry.name : appKey
+                    Accessible.name: title
+                    Accessible.description: ghost ? I18n.t("Закреплено", "Pinned") : minimized ? I18n.t("Свёрнуто", "Minimized") : checked ? I18n.t("Активное окно", "Active window") : I18n.t("Открыто", "Open")
                     x: root.vertical ? 0 : index * root.step
                     y: root.vertical ? index * root.step : 0
                     z: held ? 1 : 0
@@ -403,32 +409,6 @@ Item {
                     height: root.vertical ? root.cellH : flick.height
                     barInk: root.barInk
                     checked: !!win && win.is_focused
-                    // the Win10 skin: Windows 10's buttons in pixels — flat, the one in front a shade
-                    // lighter on a wide accent strip, a running one a short dim strip, a minimized
-                    // one dimmed (below), a pinned one not running none
-                    bare: !root.barInk && Theme.win10
-                    Rectangle {
-                        visible: btn.bare && (btn.checked || btn.hovered)
-                        anchors.fill: parent
-                        color: Qt.alpha(Theme.text, btn.checked ? (btn.hovered ? 0.16 : 0.11) : 0.07)
-                    }
-                    Rectangle {
-                        visible: btn.bare && !btn.ghost
-                        readonly property int t: Math.max(2, Theme.u)
-                        readonly property real len: btn.checked ? 1 : 0.4
-                        x: root.vertical ? 0 : Math.round((btn.width - width) / 2)
-                        y: root.vertical ? Math.round((btn.height - height) / 2) : btn.height - height
-                        width: root.vertical ? t : Math.round((btn.width - Theme.u * 4) * len)
-                        height: root.vertical ? Math.round((btn.height - Theme.u * 4) * len) : t
-                        color: btn.checked ? Theme.accent : Qt.alpha(Theme.text, 0.45)
-                        Behavior on width {
-                            enabled: !root.vertical
-                            NumberAnimation {
-                                duration: Motion.ms(120)
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                    }
                     DragHandler {
                         enabled: root.stable
                         target: null
@@ -499,7 +479,7 @@ Item {
                             btn.report();
                         }
                     }
-                    opacity: minimized ? 0.5 : 1
+                    opacity: minimized && !root.pixelTasks ? 0.5 : 1
                     onClicked: {
                         if (ghost)
                             root.launchOrShow(appKey);
@@ -538,9 +518,10 @@ Item {
                         id: ico
                         x: (root.labels ? Theme.u * 4 : (btn.width - width) / 2) + ((btn.bare ? btn.pressed : btn.down) && !root.barInk ? Theme.u : 0)
                         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                        anchors.verticalCenterOffset: (btn.bare ? btn.pressed : btn.down) && !root.barInk ? Theme.u : 0
+                        anchors.verticalCenterOffset: (btn.down && !root.barInk ? Theme.u : 0) - (root.pixelTasks && btn.group && !root.labels ? Theme.u * 2 : 0)
                         appId: btn.win ? btn.win.app_id || "" : btn.appKey
                         size: root.labels ? Theme.u * 8 : Math.max(Theme.u * 8, btn.height - Theme.u * 6)
+                        opacity: root.pixelTasks && btn.minimized ? 0.55 : 1
                         tint: Config.bar.tintTasks && !btn.checked ? Config.bar.trayTint : "off"
                         hellBar: root.barInk
                     }
@@ -551,13 +532,12 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: closeX.visible ? closeX.width + Theme.u * 4 : Theme.u * 4
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: (btn.bare ? btn.pressed : btn.down) && !root.barInk ? Theme.u : 0
-                        readonly property var entry: btn.ghost ? DesktopEntries.byId(btn.appKey) || DesktopEntries.heuristicLookup(btn.appKey) : null
-                        text: btn.win ? Niri.titleOf(btn.win) || btn.win.app_id || "?" : entry ? entry.name : btn.appKey
+                        anchors.verticalCenterOffset: btn.down && !root.barInk ? Theme.u : 0
+                        text: btn.title
                         elide: Text.ElideRight
                         font.bold: btn.checked
                         readonly property bool urgent: !!btn.win && btn.win.is_urgent
-                        color: root.barInk ? (urgent ? Theme.hellAccent : btn.ghost ? Theme.hellTextDim : Theme.hellText) : urgent ? Theme.danger : btn.ghost ? Theme.textDim : Theme.text
+                        color: root.barInk ? (urgent ? Theme.hellAccent : btn.ghost ? Theme.hellTextDim : Theme.hellText) : urgent ? Theme.danger : btn.ghost || (root.pixelTasks && btn.minimized) ? Theme.textDim : Theme.text
                     }
                     // the window's cobweb (services/Cobweb): its corner, under the ×
                     CobwebBadge {
@@ -594,16 +574,15 @@ Item {
                             onClicked: Niri.closeWindow(btn.win.id)
                         }
                     }
-                    // how many windows the app has: the bottom edge cut in as many pieces (up to 4),
-                    // the one in front lit; the wheel walks the light along them
+                    // Up to four marks for the app's windows. The wheel moves the highlight.
                     Item {
                         id: segs
                         visible: btn.group
                         readonly property int n: Math.min(4, btn.wins.length)
                         readonly property int front: btn.win && btn.win.is_focused ? Math.min(n - 1, btn.wins.indexOf(btn.win)) : -1
-                        readonly property int w: Math.floor((btn.width - Theme.u * 4 - (n - 1) * Theme.u) / Math.max(1, n))
-                        x: Theme.u * 2
-                        y: btn.height - Theme.u * 2
+                        readonly property int w: root.pixelTasks ? Theme.u : Math.floor((btn.width - Theme.u * 4 - (n - 1) * Theme.u) / Math.max(1, n))
+                        x: root.pixelTasks ? Math.round((btn.width - n * w - (n - 1) * Theme.u) / 2) : Theme.u * 2
+                        y: btn.height - Theme.u * (root.pixelTasks ? 3 : 2)
                         Repeater {
                             model: segs.n
                             Rectangle {
@@ -622,7 +601,7 @@ Item {
                             color: root.barInk ? Theme.hellAccent : Theme.accent
                             Behavior on x {
                                 NumberAnimation {
-                                    duration: 140
+                                    duration: Motion.ms(140)
                                     easing.type: Easing.OutCubic
                                 }
                             }

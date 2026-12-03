@@ -106,12 +106,12 @@ Loader {
         enabled: root.hellBar
     }
 
-    // RetroUI's bubble over an icon the pointer rests on (the Win10 skin, Theme.win10):
+    // RetroUI's bubble over an icon the pointer rests on:
     // the widget's own `barTip`, else what it tells screen readers (its name, its state — the
     // unread count, the volume…). A plugin only when it gives a barTip (some draw their own).
     // Gone when its panel opens or a button goes down.
     readonly property string tipText: {
-        if (!item || !Theme.win10 || hellBar || vertical)
+        if (!item || !(Theme.win10 || (bar && bar.pixelBar)) || hellBar || vertical)
             return "";
         if (item.barTip !== undefined)
             return String(item.barTip || "");
@@ -220,6 +220,7 @@ Loader {
         Tasks {
             screenName: root.bar.screenName
             above: root.bar.above
+            pixelBar: root.bar.pixelBar
             iconsOnly: root.bar.compact || root.vertical || !Config.bar.taskLabels
             visible: Config.bar.showWindows
         }

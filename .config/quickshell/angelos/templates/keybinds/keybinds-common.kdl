@@ -43,6 +43,7 @@ binds {
     Mod+V                               repeat=false hotkey-overlay-title="angelOS: буфер обмена" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos open clipboard"; }
     Mod+Shift+C                         repeat=false hotkey-overlay-title="angelOS: пипетка (цвет с экрана)" { spawn-sh "qs -c angelos ipc call angelos pickColor"; }
     Mod+Alt+G                           repeat=false allow-inhibiting=false hotkey-overlay-title="angelOS: клип — последние секунды экрана на Полку" { spawn-sh "qs -c angelos ipc call angelos clip"; }
+    Mod+Ctrl+Shift+P                    repeat=false allow-inhibiting=false hotkey-overlay-title="Живые вырезки: освободить или вернуть курсор игры" { spawn "niri" "msg" "action" "toggle-live-crop-pointer"; }
     Mod+Shift+S                         repeat=false allow-inhibiting=false hotkey-overlay-title="angelOS: скриншот — выделить, найти, текст, перевод" { spawn-sh "~/.config/quickshell/angelos/bin/angelos capture 2>&1 | grep -q . && exec ~/.local/bin/niri-screenshot-region"; }
     Print                               repeat=false allow-inhibiting=false hotkey-overlay-title="angelOS: скриншот — выделить, найти, текст, перевод" { spawn-sh "~/.config/quickshell/angelos/bin/angelos capture 2>&1 | grep -q . && exec ~/.local/bin/niri-screenshot-region"; }
     Mod+Shift+V                         repeat=false hotkey-overlay-title="Голосовой ввод вкл/выкл" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos voice"; }

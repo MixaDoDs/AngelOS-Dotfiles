@@ -54,7 +54,7 @@ CatPage {
         icon: "window"
         CatNote {
             dim: true
-            text: I18n.t("Классика — исходный вид. Win10 — классика с плитками в «Пуске», полосками на кнопках окон и пузырями-подсказками. Windose и Стрим — свои окна. Golden Gate — весь стол как macOS.", "Classic is the original look. Win10: classic with tiles in Start, strips on the window buttons and bubble tips. Windose and Stream have their own windows. Golden Gate: the desk as macOS.")
+            text: I18n.t("Классика — исходный вид. Win10 — классика с плитками в «Пуске» и пузырями-подсказками. Windose и Стрим — свои окна. Golden Gate — весь стол как macOS.", "Classic is the original look. Win10: classic with tiles in Start and bubble tips. Windose and Stream have their own windows. Golden Gate: the desk as macOS.")
         }
         CatCustom {
             wide: true

@@ -594,7 +594,7 @@
           "id": "taskbar",
           "ru": "Панель задач",
           "en": "Taskbar",
-          "icon": "grid",
+          "icon": "taskbar",
           "hintRu": "вид, автоскрытие, часы, трей",
           "hintEn": "the look, auto-hide, the clock, the tray",
           "blocks": [

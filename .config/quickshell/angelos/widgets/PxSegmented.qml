@@ -10,17 +10,30 @@ Flow {
     property var model: []
     property var currentValue
     property real buttonWidthLimit: 0
+    property bool balanceFour: false
     signal activated(var value)
 
     spacing: Theme.u * 2
-    readonly property real natural: {
-        let w = 0, n = 0;
-        for (const c of children)
-            if (c.visible && c.checkable !== undefined) {
-                w += c.implicitWidth;
-                n++;
-            }
-        return w + Math.max(0, n - 1) * spacing;
+    readonly property var measurements: {
+        let total = 0;
+        let widest = 0;
+        let count = 0;
+        for (const child of children) {
+            if (!child.visible || child.checkable === undefined)
+                continue;
+            total += child.implicitWidth;
+            widest = Math.max(widest, child.implicitWidth);
+            count++;
+        }
+        return { total: total + Math.max(0, count - 1) * spacing, widest, count };
+    }
+    readonly property real natural: measurements.total
+    // Keep a complete row when it fits. A wrapped set of four reads in pairs.
+    readonly property real balancedWidth: {
+        if (!balanceFour || measurements.count !== 4 || width >= natural)
+            return 0;
+        const half = Math.floor((width - spacing) / 2);
+        return half >= measurements.widest ? half : width;
     }
     width: parent && parent.fixedWidth === true ? Math.min(natural, parent.width) : natural
 
@@ -29,6 +42,7 @@ Flow {
         PxButton {
             required property var modelData
             maxWidth: root.buttonWidthLimit
+            width: root.balancedWidth > 0 ? root.balancedWidth : implicitWidth
             text: modelData.label || ""
             icon: modelData.icon || ""
             checked: root.currentValue === modelData.value

@@ -15,7 +15,7 @@ Item {
 
     // ---- the place it will land ----
     readonly property var d: DesktopWidgets.drag
-    readonly property bool dragging: ghost && on && d.uid !== "" && d.screen === screenName && d.w > 0
+    readonly property bool dragging: ghost && on && d.uid !== "" && !d.group && d.screen === screenName && d.w > 0
     // where it really lands: on the grid and clear of the widgets before it (DesktopWidgets.settledPlace)
     readonly property point landing: dragging ? DesktopWidgets.settledPlace(d.uid, screenName, d.x, d.y, d.w, d.h, width, height) : Qt.point(0, 0)
     Rectangle {

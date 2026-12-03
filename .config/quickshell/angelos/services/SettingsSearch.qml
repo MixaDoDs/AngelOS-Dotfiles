@@ -104,7 +104,7 @@ Singleton {
             "cursor": ["курсор", "указатель", "cursor", "pointer"],
             "widgets": ["виджет", "часы", "визуализатор", "cava", "гифка", "гиф", "анимация", "погода", "музыка", "заметка", "стикер", "диски", "слайд-шоу", "картинка", "рамка", "widget", "clock", "visualizer", "gif", "weather", "music", "note", "sticker", "disks", "slideshow", "picture", "frame", "гонка", "трасса", "чат", "race", "chat"],
             "deskmenu": ["меню", "пкм", "правая кнопка", "контекстное", "контекстное меню", "облик меню", "вид меню", "сейв", "наклейка", "тетрадь", "кнопки пуска", "меню рабочего стола", "меню обоев", "меню трея", "меню нимба", "кольцо", "радиальное меню", "menus", "menu", "right click", "context menu", "menu look", "save look", "sticker", "start buttons", "desktop menu", "radial menu", "pie menu"],
-            "taskbar": ["панель", "таскбар", "трей", "кнопки окон", "часы", "taskbar", "panel", "tray", "clock"],
+            "taskbar": ["панель", "таскбар", "док", "нижняя панель", "трей", "кнопки окон", "часы", "taskbar", "panel", "dock", "system tray", "tray", "clock"],
             "start": ["пуск", "меню пуск", "кнопка пуск", "вид кнопки пуск", "капсула", "как в xp", "meta", "win", "start", "start menu", "start button", "start button style", "capsule", "xp start"],
             "workspaces": ["рабочие столы", "воркспейсы", "столы", "сердечки", "desks", "virtual desktops", "workspaces"],
             "lyrics": ["лирика", "текст песни", "караоке", "песня", "музыка", "lyrics", "song", "karaoke", "music"],

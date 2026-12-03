@@ -62,6 +62,9 @@ Singleton {
     }
     Connections {
         target: Niri
+        function onWindowsReset() {
+            root._seed();
+        }
         function onFocusedWindowIdChanged() {
             // cycling does not focus anything; only the pick does, at the end
             if (Niri.focusedWindowId >= 0)
@@ -129,7 +132,12 @@ Singleton {
             mode = "windows";
             modKey = "alt";
             items = list;
-            index = list.length === 1 ? 0 : (dir < 0 ? list.length - 1 : 1);
+            const focused = list.findIndex(w => w.id === Niri.focusedWindowId);
+            // A panel or an empty desk can have keyboard focus instead of an eligible window.
+            if (focused === -1)
+                index = dir < 0 ? list.length - 1 : 0;
+            else
+                index = (focused + (dir < 0 ? -1 : 1) + list.length) % list.length;
             screenName = Niri.focusedOutput;
             demo = false;
             active = true;

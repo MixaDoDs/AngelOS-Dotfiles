@@ -12,7 +12,7 @@ Item {
     required property string screenName
 
     Repeater {
-        model: LiveCrops.cards
+        model: LiveCrops.interactiveSupported ? null : LiveCrops.cards
 
         delegate: Loader {
             id: cardLoader

@@ -11,6 +11,7 @@ import qs.modules.happiness
 import qs.modules.mac
 import qs.modules.y2k
 import qs.widgets
+import "../../services/DesktopPlacement.js" as Placement
 
 // Two background-layer surfaces per screen:
 //   angelos-wallpaper — the picture, the desktop widgets' faces, the release's name
@@ -228,15 +229,21 @@ Variants {
             }
             // the menu opens where the right button went down (ContextClick: B2); the middle
             // button opens the ring, aimed while it is held
-            function closeDesktopPopups() {
+            function closeDesktopPopups(finishEditing) {
                 menu.close();
                 PopupManager.barPressed();
-                DesktopWidgets.editMode = false;
+                if (finishEditing)
+                    DesktopWidgets.editMode = false;
             }
-            ContextClick {
+            DesktopSelection {
+                id: marquee
                 anchors.fill: parent
-                acceptedButtons: Qt.RightButton | Qt.LeftButton | Qt.MiddleButton
                 hoverEnabled: win.sparkles
+                selectionEnabled: !Niri.overviewOpen
+                accent: Theme.hell ? Theme.hellAccent : Theme.accent
+                stroke: Math.max(1, Math.round(Theme.u / 2))
+                animate: !Motion.still && StreamMode.effectsOn(win.modelData.name)
+
                 onPositionChanged: m => {
                     if (win.sparkles)
                         trail.spawn(m.x, m.y);
@@ -255,7 +262,26 @@ Variants {
                     // the middle button's ring stays: it closes by itself
                     if (m.button === Qt.MiddleButton)
                         return;
-                    win.closeDesktopPopups();
+                    win.closeDesktopPopups(!marquee.selectionEnabled);
+                }
+
+                function widgetBounds(uid) {
+                    const item = DesktopWidgets.hosts[uid];
+                    return item && item.visible && item.width > 0 && item.height > 0
+                        ? item.mapToItem(marquee, 0, 0, item.width, item.height) : null;
+                }
+
+                onCleared: if (DesktopWidgets.editMode) DesktopWidgets.selectedUids = []
+                onAreaChanged: area => {
+                    if (DesktopWidgets.editMode) {
+                        const selected = DesktopWidgets.uidsFor(win.modelData.name).filter(uid => {
+                            const r = marquee.widgetBounds(uid);
+                            return r && Placement.intersects(area, r, 0);
+                        });
+                        const previous = DesktopWidgets.selectedUids;
+                        if (selected.length !== previous.length || selected.some((uid, i) => uid !== previous[i]))
+                            DesktopWidgets.selectedUids = selected;
+                    }
                 }
             }
 
@@ -273,7 +299,7 @@ Variants {
                     m.accepted = happiness.item.pressPointer(m.x, m.y);
                     if (m.accepted) {
                         roomPointer.forceActiveFocus();
-                        win.closeDesktopPopups();
+                        win.closeDesktopPopups(true);
                     }
                 }
                 onPositionChanged: m => {
@@ -327,6 +353,21 @@ Variants {
                         area: deskArea
                         onInteractionStarted: menu.close()
                         onContextMenu: (x, y) => menu.openWidget(modelData, x, y)
+                    }
+                }
+                Repeater {
+                    model: DesktopWidgets.selectedUids
+                    Rectangle {
+                        required property string modelData
+                        readonly property Item widgetHost: DesktopWidgets.hosts[modelData] || null
+                        visible: !DesktopWidgets.steppedAside(win.modelData.name) && !!widgetHost && widgetHost.visible && widgetHost.screenName === win.modelData.name
+                        x: widgetHost ? widgetHost.x : 0
+                        y: widgetHost ? widgetHost.y : 0
+                        width: widgetHost ? widgetHost.width : 0
+                        height: widgetHost ? widgetHost.height : 0
+                        color: "transparent"
+                        border.color: marquee.accent
+                        border.width: marquee.stroke
                     }
                 }
             }
@@ -389,7 +430,10 @@ Variants {
                 const ws = Niri.activeWorkspace(modelData.name);
                 return ws ? ws.id : -1;
             }
-            onActiveWsIdChanged: menu.close()
+            onActiveWsIdChanged: {
+                marquee.cancel();
+                menu.close();
+            }
 
             RightClickGuard {}
         }

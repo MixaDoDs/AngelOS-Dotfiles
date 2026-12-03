@@ -26,7 +26,7 @@ Scope {
                 bottom: true
             }
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "angelos-window-crop-picker"
+            WlrLayershell.namespace: LiveCrops.interactiveSupported ? "angelos-live-crop-picker" : "angelos-window-crop-picker"
             // takes input: the user is selecting a rectangle, and Escape cancels it.
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
@@ -46,7 +46,7 @@ Scope {
                 anchors.fill: parent
                 focus: true
 
-                property var selection: null
+                property var selection: win.pick ? win.pick.crop || null : null
 
                 function finish() {
                     if (selection && preview.status === Image.Ready)
@@ -119,6 +119,7 @@ Scope {
                         }
 
                         Rectangle {
+                            id: selectionOutline
                             readonly property var crop: form.selection
                             visible: !!crop
                             x: crop ? Math.round(crop.x * parent.width) : 0
@@ -128,6 +129,42 @@ Scope {
                             color: Qt.alpha(Theme.accent, 0.16)
                             border.width: Theme.u
                             border.color: Theme.accent
+                        }
+
+                        Rectangle {
+                            id: handle
+                            visible: !!(win.pick && win.pick.clipId) && selectionOutline.visible
+                                && preview.status === Image.Ready
+                            width: Theme.u * 6
+                            height: width
+                            x: Math.max(0, Math.min(preview.width - width, selectionOutline.x
+                                + selectionOutline.width - width / 2))
+                            y: Math.max(0, Math.min(preview.height - height, selectionOutline.y
+                                + selectionOutline.height - height / 2))
+                            color: Theme.accent
+                            border.width: Theme.u
+                            border.color: Theme.edge
+
+                            MouseArea {
+                                objectName: "crop-selection-resize"
+                                anchors.fill: parent
+                                preventStealing: true
+                                cursorShape: Qt.SizeFDiagCursor
+                                property point start
+                                property var originalCrop: null
+
+                                onPressed: mouse => {
+                                    start = mapToItem(preview, mouse.x, mouse.y);
+                                    originalCrop = form.selection;
+                                }
+                                onPositionChanged: mouse => {
+                                    if (!pressed || !originalCrop)
+                                        return;
+                                    const p = mapToItem(preview, mouse.x, mouse.y);
+                                    form.selection = Geometry.resizeSelection(originalCrop, p.x - start.x,
+                                        p.y - start.y, preview.width, preview.height);
+                                }
+                            }
                         }
                     }
 
@@ -140,17 +177,22 @@ Scope {
                             onClicked: LiveCrops.picking = null
                         }
                         PxButton {
-                            text: I18n.t("Оставить на столе", "Pin to desktop")
+                            text: win.pick && win.pick.clipId ? I18n.t("Применить", "Apply")
+                                : LiveCrops.interactiveSupported ? I18n.t("Закрепить поверх окон", "Pin over windows")
+                                : I18n.t("Оставить на столе", "Pin to desktop")
                             icon: "pin"
                             accent: true
-                            enabled: !!form.selection
+                            enabled: !!form.selection && preview.status === Image.Ready
                             onClicked: form.finish()
                         }
                     }
 
                     PxText {
                         width: parent.width
-                        text: I18n.t("Выделите нужную часть окна", "Drag to select part of the window")
+                        text: win.pick && win.pick.clipId
+                            ? I18n.t("Потяните за угол рамки или выделите область заново",
+                                "Drag the selection corner or select a new area")
+                            : I18n.t("Выделите нужную часть окна", "Drag to select part of the window")
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }
