@@ -526,8 +526,8 @@ inst_hid() {
   fi
   if install_case hid DEVICE_ACCESS=1 SYSROOT="$hidroot" && [[ -x "$helper" ]] &&
      cmp -s "$rule" "$ROOT/.config/quickshell/angelos/extras/hid-access/70-angelos-peripherals.rules" &&
-     ! grep -Ev '^[[:space:]]*(#|$)' "$rule" | grep -Eq 'MODE|GROUP|OWNER' &&
-     ! grep -Ev '^[[:space:]]*(#|$)' "$rule" | grep -v 'PROGRAM==.*angelos-hid-feature-only' | grep -q .; then
+     ! grep -Eq 'MODE|GROUP|OWNER' < <(grep -Ev '^[[:space:]]*(#|$)' "$rule") &&
+     ! grep -q . < <(grep -Ev '^[[:space:]]*(#|$)' "$rule" | grep -v 'PROGRAM==.*angelos-hid-feature-only'); then
     pass "installer: DEVICE_ACCESS=1 installs the udev rule for the devices' charge — the helper's yes and uaccess only"
   else
     fail "installer: DEVICE_ACCESS=1"; sed 's/^/    /' "$WORK/hid.log" | tail -20
@@ -684,7 +684,7 @@ inst_sddm() {
       fail "installer: theme pinned in /etc/sddm.conf is unpinned"
     fi
     # SDDM reads every file of sddm.conf.d, *.bak.* too: no line there may name another theme
-    if ! grep -rhE '^[[:space:]]*Current[[:space:]]*=' "$sysroot/etc/sddm.conf.d" | grep -vqx 'Current=angelos' &&
+    if ! grep -vqx 'Current=angelos' < <(grep -rhE '^[[:space:]]*Current[[:space:]]*=' "$sysroot/etc/sddm.conf.d") &&
        [[ -f "$sysroot/etc/angelos-sddm-backups/zz-pixelstreetart.conf.bak.20261009-153911" ]]; then
       pass "installer: no file in sddm.conf.d names another theme (old backups moved out)"
     else
@@ -755,7 +755,7 @@ inst_foreignniri() {
     fail "installer: a niri config from before angelOS is replaced (backed up), its outputs kept"; return
   fi
   printf '// mine\n' >>"$h/.config/niri/config.kdl"
-  if install_case foreignniri && tail -1 "$h/.config/niri/config.kdl" | grep -qx '// mine'; then
+  if install_case foreignniri && grep -qx '// mine' < <(tail -1 "$h/.config/niri/config.kdl"); then
     pass "installer: the user's edit of angelOS's niri config stays"
   else
     fail "installer: the user's edit of angelOS's niri config stays"
@@ -957,7 +957,7 @@ check_hygiene() {
 
   # Inline comments in a package list would be passed to pacman verbatim.
   for list in pacman.txt sddm.txt angelos.txt tools.txt fish.txt nvim.txt; do
-    if grep -Ev '^[[:space:]]*(#|$)' "$ROOT/packages/$list" | grep -q '[[:space:]#]'; then
+    if grep -q '[[:space:]#]' < <(grep -Ev '^[[:space:]]*(#|$)' "$ROOT/packages/$list"); then
       fail "packages/$list: package lines must contain only the name"
     else
       pass "packages/$list: one clean package name per line"
