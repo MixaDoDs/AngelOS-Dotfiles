@@ -69,7 +69,7 @@ Singleton {
             "screen": name,
             "wait": wait || 0,
             "ws": ws,
-            "windows": ws ? Niri.windowsOn(ws.id) : [],
+            "windows": ws ? Niri.withLayouts(Niri.windowsOn(ws.id)) : [],
             "focused": Niri.focusedWindowId,
             "cropWindow": ws && ws.active_window_id !== null ? ws.active_window_id : -1,
             "land": ShotEdit.placeOn(name),

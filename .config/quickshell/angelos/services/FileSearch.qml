@@ -83,8 +83,9 @@ Singleton {
                 exts = exts.concat(aliases.find(a => a.includes(e)) || [e]);
         }
         const n = name.join(" ");
-        // one letter finds half the disk; a type alone is fine
-        if (exts.length === 0 && n.length < 2)
+        // two letters still find a third of the home (94 000 names, half a second of every core,
+        // 10.12): three at least; a type alone is fine
+        if (exts.length === 0 && n.length < 3)
             return null;
         return {
             "name": n,
@@ -98,6 +99,7 @@ Singleton {
     // ---- asking fd ----
     property var asked: null      // what we want answered
     property var answered: null   // what `hits` answer
+    property bool answeredAll: false // fd's whole answer was kept (under the 400 cap)
     property var hits: []
     readonly property bool busy: proc.running || debounce.running
 
@@ -120,6 +122,13 @@ Singleton {
     function run() {
         if (!asked || same(asked, answered))
             return;
+        // typed on («tel» → «tele»): every name with the longer text is among the hits of the
+        // shorter, when they were all kept — rows() narrows them here, no fd again
+        if (answered && answeredAll && !proc.running && asked.exts.join() === answered.exts.join()
+            && asked.name.toLowerCase().includes(answered.name.toLowerCase())) {
+            answered = asked;
+            return;
+        }
         if (proc.running) {
             proc.running = false;     // the old question is dropped; onExited asks the new one
             return;
@@ -132,7 +141,8 @@ Singleton {
         proc.question = p;
         // Sort every match by the full UTC timestamp before keeping the newest 400. Drop
         // the sort field afterward. Names with newlines are still split by stat's output.
-        const command = "fd -0 \"$@\" | LC_ALL=C TZ=UTC0 xargs -0 -r stat -L --printf '%y\\t%Y\\t%s\\t%F\\t%n\\n' 2>/dev/null"
+        // below everything else on the CPU and the disk: typing and the windows stay smooth
+        const command = "nice -n 10 fd -0 \"$@\" | LC_ALL=C TZ=UTC0 nice -n 10 xargs -0 -r stat -L --printf '%y\\t%Y\\t%s\\t%F\\t%n\\n' 2>/dev/null"
             + " | LC_ALL=C sort -r | head -n 400 | cut -f2-";
         proc.command = ["sh", "-c", command, "sh"].concat(args);
         proc.running = true;
@@ -164,6 +174,7 @@ Singleton {
                     });
                 }
                 root.hits = out;
+                root.answeredAll = out.length < 400;
                 root.answered = proc.question;
                 root.listThumbs();
             }

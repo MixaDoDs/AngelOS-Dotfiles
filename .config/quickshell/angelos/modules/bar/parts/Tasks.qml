@@ -35,8 +35,16 @@ Item {
     readonly property var ws: Niri.activeWorkspace(screenName)
     // the windows of the desktop in front, and the ones minimized on this screen (dimmed, a click
     // brings one back — as Windows' taskbar keeps them); in Desktop every desk's of this screen;
-    // not an app hidden whole (⌘H)
-    readonly property var list: Niri.sortedWindows(Niri.taskWindows.filter(w => !Minimize.isAppHidden(w) && (Config.bar.allWindows || (WindowConfig.floatAll ? Minimize.outputOf(w) === screenName : (ws && w.workspace_id === ws.id) || minimizedHere(w)))))
+    // not an app hidden whole (⌘H). Desktop 10: every window on every desk and screen (the owner's
+    // choice, 09.12: an app moved to another desk went dark, and its button took you to it instead
+    // of starting one) — a click on one elsewhere goes to its desk
+    readonly property var list: Niri.sortedWindows(Niri.taskWindows.filter(w => {
+        if (Minimize.isAppHidden(w))
+            return false;
+        if (Theme.desktop10)
+            return true;
+        return Config.bar.allWindows || (WindowConfig.floatAll ? Minimize.outputOf(w) === screenName : (ws && w.workspace_id === ws.id) || minimizedHere(w));
+    }))
     onListChanged: {
         // the genie's landing places of windows that are gone (they'd pile up for the session)
         const pre = screenName + "|@w";
@@ -49,7 +57,7 @@ Item {
         return Minimize.isMinimized(w) && Minimize.outputOf(w) === screenName;
     }
     function appOf(w) {
-        return w.app_id || "#" + w.id;
+        return w.app_id ? (Theme.desktop10 ? AppLookup.key(w.app_id, w.pid) : w.app_id) : "#" + w.id;
     }
     // Desktop: a button per app, its windows in a group (as Windows' taskbar); the Strip: a button
     // per window, as the columns stand
@@ -73,10 +81,13 @@ Item {
         else
             preview.visible = false;
     }
-    readonly property var pinned: (Config.bar.taskPinned || []).filter(k => typeof k === "string" && k !== "")
+    readonly property var pinned: {
+        const pins = (Config.bar.taskPinned || []).filter(k => typeof k === "string" && k !== "");
+        return Theme.desktop10 ? [...new Set(pins.map(k => AppLookup.key(k)))] : pins;
+    }
     // Desktop: the buttons stay where they are — by when the app came, or as dragged; the Strip:
     // in the order of the windows on the desk
-    readonly property bool stable: WindowConfig.floatAll
+    readonly property bool stable: Theme.desktop10 || WindowConfig.floatAll
     // the buttons' apps in order: the pinned ones, then the running ones
     readonly property var keys: {
         const run = [];
@@ -130,7 +141,7 @@ Item {
     onKeysChanged: sync()
     readonly property int count: rows.count
     function launch(appId) {
-        StartApps.launch(DesktopEntries.byId(appId) || DesktopEntries.heuristicLookup(appId));
+        StartApps.launch(AppLookup.entry(appId));
     }
     // a pinned app's button with no window here: its window on another desk or screen comes up
     // (as Windows' taskbar does), a new one starts only while none runs anywhere
@@ -189,9 +200,14 @@ Item {
         sync();
     }
     // a click on a window: back if minimized, minimized if in front, else to the front
-    function activate(w) {
+    function activate(w, fromPreview) {
         preview.visible = false;
         peek(-1);
+        if (Theme.desktop10) {
+            w = list.find(current => current.id === w.id);
+            if (!w)
+                return;
+        }
         // a window rolled up into its title (angel-niri's Desktop) comes back whole
         if (w.is_shaded) {
             Niri.action("SetWindowFlags", {
@@ -204,10 +220,11 @@ Item {
                 return;
             }
         }
-        // back on this bar's screen, not wherever the focus is (DP-1 may be on air)
+        // back on this bar's screen, not wherever the focus is (DP-1 may be on air); Desktop 10's
+        // one taskbar has every screen's windows: back on its own
         if (Minimize.isMinimized(w))
-            Minimize.restore(w.id, false, root.screenName);
-        else if (w.is_focused)
+            Minimize.restore(w.id, false, Theme.desktop10 ? Minimize.outputOf(w) || root.screenName : root.screenName);
+        else if ((w.is_focused || Niri.focusedWindowId === -1 && Niri.focusLostId === w.id && Date.now() - Niri.focusLostAt < 1000) && !(Theme.desktop10 && fromPreview))
             Minimize.request(w.id, "bar");
         else
             Niri.focusWindow(w.id);
@@ -290,10 +307,10 @@ Item {
         above: root.above
         onHoveredChanged: if (!hovered)
             leave.restart()
-        onPicked: w => root.activate(w)
+        onPicked: w => root.activate(w, true)
         onPeekWinChanged: peekWin ? (peekOff.stop(), root.peek(peekWin.id)) : peekOff.restart()
     }
-    readonly property int spacing: Theme.u * 2
+    readonly property int spacing: Theme.desktop10 ? 0 : Theme.u * 2
     readonly property int iconWidth: height
     // a title button narrower than this shows two letters and an ellipsis — use icons instead
     readonly property int labelMin: Theme.u * Math.max(28, Config.bar.taskMinWidth)
@@ -351,6 +368,14 @@ Item {
         above: root.above
     }
 
+    PxMenu {
+        id: pinMenu
+        parentWindow: root.QsWindow.window
+        kind: "panel"
+        anchor.edges: Edges.Top | Edges.Left
+        anchor.gravity: Edges.Top | Edges.Right
+    }
+
     Flickable {
         id: flick
         anchors.fill: parent
@@ -380,7 +405,7 @@ Item {
                     readonly property bool ghost: !win
                     readonly property bool group: wins.length > 1
                     readonly property bool held: root.dragKey === appKey
-                    readonly property var entry: ghost ? DesktopEntries.byId(appKey) || DesktopEntries.heuristicLookup(appKey) : null
+                    readonly property var entry: ghost ? AppLookup.entry(appKey) : null
                     readonly property string title: win ? Niri.titleOf(win) || win.app_id || "?" : entry ? entry.name : appKey
                     Accessible.name: title
                     Accessible.description: ghost ? I18n.t("Закреплено", "Pinned") : minimized ? I18n.t("Свёрнуто", "Minimized") : checked ? I18n.t("Активное окно", "Active window") : I18n.t("Открыто", "Open")
@@ -408,6 +433,15 @@ Item {
                     width: root.buttonWidth
                     height: root.vertical ? root.cellH : flick.height
                     barInk: root.barInk
+                    flatChrome: Theme.desktop10
+                    Rectangle {
+                        visible: Theme.desktop10 && !btn.ghost && !btn.group
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width - Theme.u * 5
+                        height: btn.checked ? 3 : 2
+                        color: btn.minimized ? Theme.textDim : Theme.accent
+                    }
                     checked: !!win && win.is_focused
                     DragHandler {
                         enabled: root.stable
@@ -429,7 +463,7 @@ Item {
                         id: raise
                         interval: 500
                         onTriggered: if (btn.win)
-                            Minimize.isMinimized(btn.win) ? Minimize.restore(btn.win.id, false, root.screenName) : Niri.focusWindow(btn.win.id)
+                            Minimize.isMinimized(btn.win) ? Minimize.restore(btn.win.id, false, Theme.desktop10 ? Minimize.outputOf(btn.win) || root.screenName : root.screenName) : Niri.focusWindow(btn.win.id)
                     }
                     // the pointer anywhere on the button, × included: the ×'s own MouseArea takes the
                     // hover from btn.hovered (a sibling), and hiding the × on that made it flicker
@@ -455,6 +489,9 @@ Item {
                         const at = [wx + p.x, wy + p.y, Math.min(btn.width, btn.height)];
                         for (const v of btn.wins)
                             Minimize.dockSlots[root.screenName + "|@w" + v.id] = at;
+                        // Desktop 10 on angel-niri: the whole button, for niri's own minimizing
+                        if (Theme.desktop10 && btn.wins.length)
+                            Minimize.noteTarget(root.screenName, btn.wins.map(v => v.id), [at[0] - btn.width / 2, at[1] - btn.height / 2, btn.width, btn.height]);
                     }
                     onXChanged: report()
                     onYChanged: report()
@@ -479,8 +516,12 @@ Item {
                             btn.report();
                         }
                     }
-                    opacity: minimized && !root.pixelTasks ? 0.5 : 1
+                    opacity: minimized && !root.pixelTasks && !Theme.desktop10 ? 0.5 : 1
                     onClicked: {
+                        if (Theme.desktop10 && (btn.clickModifiers & Qt.ShiftModifier)) {
+                            root.launch(appKey);
+                            return;
+                        }
                         if (ghost)
                             root.launchOrShow(appKey);
                         else if (group)
@@ -501,10 +542,14 @@ Item {
                         preview.visible = false;
                         // a pinned app not running: no window to act on, the click unpins it
                         if (ghost) {
-                            root.unpin(appKey);
+                            if (Theme.desktop10) {
+                                const p = btn.mapToItem(null, 0, 0);
+                                pinMenu.popup([StartApps.taskPinEntry(btn.appKey), StartApps.monitorEntry(btn.appKey)], "", p.x, p.y);
+                            } else
+                                root.unpin(appKey);
                             return;
                         }
-                        const mode = Config.bar.taskRightClick || "menu";
+                        const mode = Theme.desktop10 ? "menu" : Config.bar.taskRightClick || "menu";
                         if (mode === "close")
                             btn.closeAll();
                         else if (mode === "menu") {
@@ -516,13 +561,14 @@ Item {
 
                     AppIcon {
                         id: ico
-                        x: (root.labels ? Theme.u * 4 : (btn.width - width) / 2) + ((btn.bare ? btn.pressed : btn.down) && !root.barInk ? Theme.u : 0)
+                        x: (root.labels ? Theme.u * 4 : (btn.width - width) / 2) + ((btn.bare ? btn.pressed : btn.down) && !root.barInk && !Theme.desktop10 ? Theme.u : 0)
                         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                        anchors.verticalCenterOffset: (btn.down && !root.barInk ? Theme.u : 0) - (root.pixelTasks && btn.group && !root.labels ? Theme.u * 2 : 0)
+                        anchors.verticalCenterOffset: (btn.down && !root.barInk && !Theme.desktop10 ? Theme.u : 0) - (root.pixelTasks && btn.group && !root.labels ? Theme.u * 2 : 0)
                         appId: btn.win ? btn.win.app_id || "" : btn.appKey
-                        size: root.labels ? Theme.u * 8 : Math.max(Theme.u * 8, btn.height - Theme.u * 6)
+                        pid: btn.win ? btn.win.pid || 0 : 0
+                        size: Theme.desktop10 ? Math.round(btn.height * 0.56) : root.labels ? Theme.u * 8 : Math.max(Theme.u * 8, btn.height - Theme.u * 6)
                         opacity: root.pixelTasks && btn.minimized ? 0.55 : 1
-                        tint: Config.bar.tintTasks && !btn.checked ? Config.bar.trayTint : "off"
+                        tint: !Theme.desktop10 && Config.bar.tintTasks && !btn.checked ? Config.bar.trayTint : "off"
                         hellBar: root.barInk
                     }
                     PxText {

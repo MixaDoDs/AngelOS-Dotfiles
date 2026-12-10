@@ -110,12 +110,13 @@ Scope {
             readonly property var perch: {
                 const w = Angel.perchedOn < 0 || streamer || Niri.overviewOpen ? null : Niri.windows.find(x => x.id === Angel.perchedOn);
                 const ws = w ? Niri.workspaceById(w.workspace_id) : null;
-                const p = w && !w.is_minimized && w.layout && w.layout.tile_pos_in_workspace_view;
+                const l = w && !w.is_minimized ? Niri.layoutOf(w) : null;
+                const p = l && l.tile_pos_in_workspace_view;
                 return p && ws && ws.is_active && ws.output === Angel.screenName ? {
                     "x": p[0],
                     "y": p[1],
-                    "w": w.layout.tile_size[0],
-                    "h": w.layout.tile_size[1]
+                    "w": l.tile_size[0],
+                    "h": l.tile_size[1]
                 } : null;
             }
             readonly property bool perched: perch !== null && !Angel.transition
@@ -589,7 +590,7 @@ Scope {
                             PxButton {
                                 readonly property var w: Niri.focusedWindow
                                 hell: Angel.demon
-                                visible: !win.perched && !Angel.streamer && !!w && !!w.layout && !!w.layout.tile_pos_in_workspace_view && (Niri.workspaceById(w.workspace_id) || {}).output === Angel.screenName
+                                visible: !win.perched && !Angel.streamer && !!w && !!(Niri.layoutOf(w) || {}).tile_pos_in_workspace_view && (Niri.workspaceById(w.workspace_id) || {}).output === Angel.screenName
                                 compact: true
                                 icon: "window"
                                 text: I18n.t("Сесть на окно", "Sit on the window")

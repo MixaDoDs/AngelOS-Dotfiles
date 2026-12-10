@@ -53,7 +53,7 @@ Scope {
         if (!ws || !outScreen || hiddenIds.length === 0)
             return [];
         const W = outScreen.width, H = outScreen.height, g = gaps;
-        const mine = Niri.windows.filter(w => w.workspace_id === ws.id && w.layout);
+        const mine = Niri.withLayouts(Niri.windows.filter(w => w.workspace_id === ws.id)).filter(w => w.layout);
         const tiled = mine.filter(w => !w.is_floating && w.layout.pos_in_scrolling_layout);
         // the columns: their widths, and the tiles in each from the top
         const cols = {};

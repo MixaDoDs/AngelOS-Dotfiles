@@ -242,7 +242,7 @@ Singleton {
             return [];
         // the frame's own scale (a fractional one too: devicePixelRatio is whole on Wayland)
         const k = root.scale;
-        return Niri.windowsOn(ws.id).filter(w => w.layout && (w.layout.tile_pos_in_workspace_view || w.layout.pos_in_scrolling_layout)).map(w => {
+        return Niri.withLayouts(Niri.windowsOn(ws.id)).filter(w => w.layout && (w.layout.tile_pos_in_workspace_view || w.layout.pos_in_scrolling_layout)).map(w => {
             const pos = w.layout.tile_pos_in_workspace_view, off = w.layout.window_offset_in_tile || [0, 0], size = w.layout.window_size;
             const cell = w.layout.pos_in_scrolling_layout || [0, 0];
             return {

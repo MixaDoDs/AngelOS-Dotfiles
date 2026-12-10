@@ -14,7 +14,7 @@ Singleton {
     id: root
 
     function lookFor(kind) {
-        return "classic";
+        return Theme.desktop10 ? "desktop10" : "classic";
     }
 
     // one width for every menu (art pixels × Theme.u): narrower ones grow, wider labels elide
@@ -57,8 +57,14 @@ Singleton {
         return plain;
     }
     function tokens(look) {
-        return classic;
+        return look === "desktop10" ? desktop10 : classic;
     }
+    readonly property var desktop10: Object.assign({}, plain, {
+        "name": "desktop10", "face": Theme.menuSurface, "edge": Theme.menuBorder,
+        "flat": true, "outline": true, "shadowU": 1, "tileBevel": false,
+        "sepHi": "transparent", "lit": Theme.mix(Theme.menuSurface, Theme.text, 0.12),
+        "litText": Theme.text, "litInk": Theme.text
+    })
 
     readonly property bool hell: Theme.hell
     // tokens: frame (face, edge, hi, lo, flat, outline, hellBox, shadow, shadowColor, shadowU),

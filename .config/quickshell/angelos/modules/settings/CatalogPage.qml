@@ -16,6 +16,7 @@ PxPage {
 
     property string catalog: ""
     property var cat: null
+    readonly property bool keyboard: view?.desktop10 === true
     heading: cat && !embedded ? cat.heading : ""
     subtitle: cat ? cat.subtitle : ""
 
@@ -55,6 +56,8 @@ PxPage {
         model: entry ? entry.actions.filter(a => a.lead === acts.lead) : []
         PxButton {
             required property var modelData
+            activeFocusOnTab: root.keyboard
+            flatChrome: root.desktop10Settings
             readonly property bool catalogAction: true
             maxWidth: parent.width
             compact: modelData.compact
@@ -95,6 +98,8 @@ PxPage {
                 lead: true
             }
             PxToggle {
+                activeFocusOnTab: root.keyboard
+                flatChrome: root.desktop10Settings
                 width: Math.min(implicitWidth, parent.width)
                 checked: r.entry.checked
                 text: r.entry.text
@@ -113,16 +118,80 @@ PxPage {
                 entry: r.entry
                 lead: true
             }
+            // Desktop 10: Windows 10's radio buttons, one under another
+            Column {
+                visible: root.desktop10Settings && !r.entry.combo
+                spacing: 2
+                Repeater {
+                    model: root.desktop10Settings && !r.entry.combo ? r.entry.items : []
+                    Item {
+                        id: radio
+                        required property var modelData
+                        readonly property bool on: r.entry.currentValue === modelData.value
+                        width: Math.min(choiceControls.width, radioText.x + radioText.implicitWidth + 4)
+                        height: Math.max(32, radioText.implicitHeight + 8)
+                        activeFocusOnTab: root.keyboard
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label || ""
+                        Accessible.checked: on
+                        Keys.onSpacePressed: r.entry.activated(modelData.value)
+                        Rectangle {
+                            id: ring
+                            width: 20
+                            height: 20
+                            radius: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "transparent"
+                            border.width: 2
+                            border.color: radio.on ? Theme.accent : radioMouse.containsMouse ? Theme.text : Theme.textDim
+                            Rectangle {
+                                visible: radio.on
+                                anchors.centerIn: parent
+                                width: 10
+                                height: 10
+                                radius: 5
+                                color: Theme.text
+                            }
+                        }
+                        Rectangle {
+                            visible: radio.activeFocus
+                            anchors.fill: parent
+                            anchors.margins: -2
+                            color: "transparent"
+                            border.width: 1
+                            border.color: Theme.text
+                        }
+                        PxText {
+                            id: radioText
+                            x: ring.width + 12
+                            width: Math.max(0, choiceControls.width - x)
+                            anchors.verticalCenter: parent.verticalCenter
+                            wrapMode: Text.Wrap
+                            text: radio.modelData.label || ""
+                        }
+                        MouseArea {
+                            id: radioMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: r.entry.activated(radio.modelData.value)
+                        }
+                    }
+                }
+            }
             PxSegmented {
+                keyboard: root.keyboard
+                flatChrome: root.desktop10Settings
                 spacing: choiceControls.spacing
                 buttonWidthLimit: choiceControls.width
-                balanceFour: root.pixelLayout
-                visible: !r.entry.combo
+                balanceFour: root.pixelLayout || root.desktop10Settings
+                visible: !r.entry.combo && !root.desktop10Settings
                 model: r.entry.combo ? [] : r.entry.model
                 currentValue: r.entry.currentValue
                 onActivated: v => r.entry.activated(v)
             }
             PxCombo {
+                activeFocusOnTab: root.keyboard
                 visible: r.entry.combo
                 width: choiceControls.controlWidth(Theme.u * 140, Theme.fit(55))
                 model: r.entry.combo ? r.entry.model : []
@@ -144,6 +213,8 @@ PxPage {
                 lead: true
             }
             PxSlider {
+                flatChrome: root.desktop10Settings
+                activeFocusOnTab: root.keyboard
                 width: sliderControls.controlWidth(sliderControls.width, Theme.fit(60))
                 from: r.entry.from
                 to: r.entry.to
@@ -218,6 +289,7 @@ PxPage {
                 lead: true
             }
             PxButton {
+                activeFocusOnTab: root.keyboard
                 maxWidth: parent.width
                 compact: r.entry.compact
                 text: r.entry.text

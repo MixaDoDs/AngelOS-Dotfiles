@@ -17,10 +17,13 @@ Item {
     signal picked
 
     readonly property int u: Theme.u
+    // Desktop 10: Windows 11's look — rounded parts with a gap between, plain pixels, not art ones
+    readonly property bool win11: Theme.desktop10
+    readonly property int k: win11 ? 1 : u
     readonly property var layouts: SnapAssist.layoutsFor(screen)
     readonly property real aspect: screen && screen.width > 0 ? screen.height / screen.width : 9 / 16
-    readonly property int miniW: (aspect > 1 ? 16 : 30) * u
-    readonly property int miniH: Math.round(miniW * aspect / u) * u
+    readonly property int miniW: win11 ? (aspect > 1 ? 40 : 76) : (aspect > 1 ? 16 : 30) * u
+    readonly property int miniH: Math.round(miniW * aspect / k) * k
     property int perRow: Math.min(3, layouts.length)
     // a point over the layouts that lights the part under it as the pointer would (the snap
     // bar: the pointer is the compositor's while it drags a window), in this item's coordinates
@@ -40,7 +43,7 @@ Item {
         return null;
     }
 
-    implicitWidth: perRow * miniW + (perRow - 1) * flow.spacing + 8 * u
+    implicitWidth: perRow * miniW + (perRow - 1) * flow.spacing + flow.leftPadding + flow.rightPadding
     implicitHeight: flow.implicitHeight
     width: parent ? parent.width : implicitWidth
     height: visible ? implicitHeight : 0
@@ -48,11 +51,11 @@ Item {
     Flow {
         id: flow
         width: parent.width
-        leftPadding: 4 * root.u
-        rightPadding: 4 * root.u
-        topPadding: 3 * root.u
-        bottomPadding: 3 * root.u
-        spacing: 3 * root.u
+        leftPadding: root.win11 ? 10 : 4 * root.u
+        rightPadding: root.win11 ? 10 : 4 * root.u
+        topPadding: root.win11 ? 10 : 3 * root.u
+        bottomPadding: root.win11 ? 10 : 3 * root.u
+        spacing: root.win11 ? 10 : 3 * root.u
 
         Repeater {
             model: root.layouts
@@ -63,24 +66,34 @@ Item {
                 required property int index
                 width: root.miniW
                 height: root.miniH
-                color: root.t.edge || Theme.edge
+                color: root.win11 ? "transparent" : root.t.edge || Theme.edge
                 Repeater {
                     model: mini.modelData
                     Rectangle {
                         id: part
                         required property string modelData
                         readonly property var f: SnapAssist.zones[modelData]
-                        // whole art pixels, a seam of one on each side
-                        readonly property int x0: Math.round(f[0] * mini.width / root.u) * root.u
-                        readonly property int x1: Math.round((f[0] + f[2]) * mini.width / root.u) * root.u
-                        readonly property int y0: Math.round(f[1] * mini.height / root.u) * root.u
-                        readonly property int y1: Math.round((f[1] + f[3]) * mini.height / root.u) * root.u
-                        x: x0 + root.u
-                        y: y0 + root.u
-                        width: x1 - x0 - 2 * root.u
-                        height: y1 - y0 - 2 * root.u
+                        // whole art pixels, a seam of one on each side (Windows 11: two plain pixels)
+                        readonly property int x0: Math.round(f[0] * mini.width / root.k) * root.k
+                        readonly property int x1: Math.round((f[0] + f[2]) * mini.width / root.k) * root.k
+                        readonly property int y0: Math.round(f[1] * mini.height / root.k) * root.k
+                        readonly property int y1: Math.round((f[1] + f[3]) * mini.height / root.k) * root.k
+                        readonly property int seam: root.win11 ? 2 : root.u
+                        x: x0 + seam
+                        y: y0 + seam
+                        width: x1 - x0 - 2 * seam
+                        height: y1 - y0 - 2 * seam
                         readonly property bool lit: hover.containsMouse || (!!root.atPart && root.atPart[0] === mini.index && root.atPart[1] === modelData)
-                        color: lit ? (root.t.lit || Theme.select) : (root.t.tileBg || Theme.face)
+                        radius: root.win11 ? 4 : 0
+                        border.width: root.win11 && !lit ? 1 : 0
+                        border.color: Qt.alpha(Theme.text, 0.14)
+                        color: root.win11 ? (lit ? Theme.desktop10Accent : Theme.dark ? "#3a3a3a" : "#e3e3e3") : lit ? (root.t.lit || Theme.select) : (root.t.tileBg || Theme.face)
+                        Behavior on color {
+                            enabled: root.win11
+                            ColorAnimation {
+                                duration: Motion.ms(90)
+                            }
+                        }
                         MouseArea {
                             id: hover
                             anchors.fill: parent

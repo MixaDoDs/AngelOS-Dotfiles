@@ -98,7 +98,7 @@ Item {
                         anchors.leftMargin: card.gap
                         anchors.verticalCenter: parent.verticalCenter
                         implicitSize: Math.min(Theme.u * 8, strip.height)
-                        source: card.app ? Quickshell.iconPath(card.app.icon, "") : ""
+                        source: card.app ? Theme.iconPath(card.app.icon, "") : ""
                         visible: source.toString() !== ""
                     }
                     PxText {

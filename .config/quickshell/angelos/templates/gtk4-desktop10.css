@@ -1,0 +1,178 @@
+/* angelOS Desktop 10 / {{mode}} (GTK 4 / libadwaita) — generated (templates/gtk4-desktop10.css).
+   The Desktop 10 skin: Windows 10's flat controls in its greys over libadwaita — square grey
+   buttons with a 2 px outline under the pointer, fields with a 2 px frame that turns the accent
+   on focus, square menus and popovers with a hairline, the accent on selections; the header bar
+   in Windows' title colour, its buttons from templates/gtk4-decor-desktop10.css. */
+@import url("angelos-decor.css");
+@define-color accent_color {{accent}};
+@define-color accent_bg_color {{accent}};
+@define-color accent_fg_color #ffffff;
+@define-color destructive_bg_color {{danger}};
+@define-color destructive_fg_color #ffffff;
+@define-color error_bg_color {{danger}};
+@define-color error_fg_color #ffffff;
+@define-color window_bg_color {{bg}};
+@define-color window_fg_color {{fg}};
+@define-color view_bg_color {{bg}};
+@define-color view_fg_color {{fg}};
+@define-color headerbar_bg_color {{d10Title}};
+@define-color headerbar_fg_color {{d10TitleText}};
+@define-color headerbar_backdrop_color {{d10TitleInactive}};
+@define-color popover_bg_color {{bgAlt}};
+@define-color popover_fg_color {{fg}};
+@define-color card_bg_color {{bgAlt}};
+@define-color card_fg_color {{fg}};
+@define-color dialog_bg_color {{bg}};
+@define-color dialog_fg_color {{fg}};
+@define-color sidebar_bg_color {{bgAlt}};
+@define-color sidebar_fg_color {{fg}};
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+@define-color overview_bg_color {{bgAlt}};
+@define-color overview_fg_color {{fg}};
+@define-color secondary_sidebar_bg_color {{bg}};
+@define-color secondary_sidebar_fg_color {{fg}};
+:root {
+    --accent-color: {{accent}};
+    --accent-bg-color: {{accent}};
+    --accent-fg-color: #ffffff;
+    --destructive-bg-color: {{danger}};
+    --destructive-fg-color: #ffffff;
+    --error-bg-color: {{danger}};
+    --error-fg-color: #ffffff;
+    --error-color: {{danger}};
+    --window-bg-color: {{bg}};
+    --window-fg-color: {{fg}};
+    --view-bg-color: {{bg}};
+    --view-fg-color: {{fg}};
+    --headerbar-bg-color: {{d10Title}};
+    --headerbar-fg-color: {{d10TitleText}};
+    --headerbar-backdrop-color: {{d10TitleInactive}};
+    --popover-bg-color: {{bgAlt}};
+    --popover-fg-color: {{fg}};
+    --card-bg-color: {{bgAlt}};
+    --card-fg-color: {{fg}};
+    --dialog-bg-color: {{bg}};
+    --dialog-fg-color: {{fg}};
+    --sidebar-bg-color: {{bgAlt}};
+    --sidebar-fg-color: {{fg}};
+    --success-color: {{ok}};
+    --warning-color: {{accent3}};
+    --window-radius: 0px;
+}
+
+/* Windows 10's windows are square (templates/niri-desktop10.kdl) */
+window {
+    --window-radius: 0px;
+}
+
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize),
+dropdown > button,
+combobox > button {
+    background-color: {{d10Button}};
+    background-image: none;
+    color: {{fg}};
+    border: 2px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):hover,
+dropdown > button:hover {
+    border-color: {{d10Outline}};
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):active,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked {
+    background-color: {{d10Pressed}};
+    border-color: {{d10Pressed}};
+}
+button.suggested-action:not(.flat),
+button.default:not(.flat) {
+    background-color: {{accent}};
+    color: #ffffff;
+}
+button.flat,
+button.flat:hover,
+headerbar button:not(.close):not(.maximize):not(.minimize) {
+    border-radius: 0;
+}
+entry,
+spinbutton,
+.entry {
+    background-color: {{d10Field}};
+    color: {{fg}};
+    border: 2px solid {{d10FieldLine}};
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+}
+entry:hover,
+spinbutton:hover {
+    border-color: {{fg}};
+}
+entry:focus-within,
+spinbutton:focus-within {
+    border-color: {{accent}};
+    outline: none;
+}
+spinbutton > text,
+spinbutton > button,
+entry > text {
+    border: none;
+    box-shadow: none;
+}
+popover > contents,
+popover.menu > contents,
+tooltip {
+    background-color: {{d10Menu}};
+    border: 1px solid {{d10Line}};
+    border-radius: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+popover.menu modelbutton,
+popover.menu modelbutton:hover,
+list row,
+.navigation-sidebar > row,
+.boxed-list,
+.card {
+    border-radius: 0;
+}
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+    background-color: {{d10MenuHover}};
+}
+.navigation-sidebar > row:selected {
+    background-color: alpha({{fg}}, 0.1);
+    box-shadow: inset 3px 0 {{accent}};
+}
+scale > trough,
+progressbar > trough {
+    background-color: {{d10FieldLine}};
+    border-radius: 0;
+    min-height: 2px;
+}
+scale > trough > highlight,
+progressbar > trough > progress {
+    background-color: {{accent}};
+    border-radius: 0;
+}
+scale > trough > slider {
+    min-width: 8px;
+    min-height: 24px;
+    margin: -11px -4px;
+    border-radius: 4px;
+    background-color: {{accent}};
+    box-shadow: none;
+}
+checkbutton > check,
+check {
+    border-radius: 0;
+}
+scrollbar > range > trough > slider {
+    border-radius: 0;
+    background-color: {{d10Handle}};
+}
+scrollbar > range > trough > slider:hover {
+    background-color: {{d10HandleHover}};
+}

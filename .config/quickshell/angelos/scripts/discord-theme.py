@@ -172,6 +172,12 @@ def scheme(pal):
             "warn": p.get("color3", rgb("#e2b45a")),
             "shadow": p.get("shadow", (0, 0, 0)), "pattern": accent, "ember": accent,
         }
+        if pal.get("skin") == "desktop10":
+            # Desktop 10: a step off black, on Windows' own greys (the palette's #101010 is the
+            # taskbar's): the chat #202020, the server rail #171717, the panes #2b2b2b
+            s.update({k: rgb(v) for k, v in (
+                {"deep": "#171717", "desk": "#1c1c1c", "sunken": "#202020", "face": "#2b2b2b", "faceAlt": "#323232"} if dark else
+                {"deep": "#e6e6e6", "desk": "#eeeeee", "sunken": "#ffffff", "face": "#f3f3f3", "faceAlt": "#f9f9f9"}).items()})
     # the bevel and the frame: a wallpaper palette can make hi the face, lo and edge the desk —
     # nothing would show. Light up hi, darken lo and edge until they read against the face.
     white, black = (1, 1, 1), (0, 0, 0)

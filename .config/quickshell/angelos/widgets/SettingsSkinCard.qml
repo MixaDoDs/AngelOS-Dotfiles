@@ -11,10 +11,20 @@ Item {
     property string skin: "classic"
     readonly property bool checked: (Config.settingsUi.skin || "classic") === skin
     signal picked
+    activeFocusOnTab: true
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: (names[skin] || [skin])[0]
+    Accessible.checked: checked
+    Accessible.onPressAction: if (enabled)
+        picked()
+    Keys.onSpacePressed: picked()
+    Keys.onReturnPressed: picked()
+    Keys.onEnterPressed: picked()
 
     readonly property var names: ({
             "classic": [I18n.t("Классика angelOS", "angelOS classic"), I18n.t("пиксельные окна Win98", "Win98 pixel windows")],
             "win10": ["Win10", I18n.t("классика с плитками Windows 10", "classic with Windows 10's tiles")],
+            "desktop10": [I18n.t("Рабочий стол 10", "Desktop 10"), I18n.t("панель, окна и параметры", "taskbar, windows and settings")],
             "windose": ["Windose ♡", I18n.t("ОС из NEEDY GIRL OVERDOSE", "NEEDY GIRL OVERDOSE's OS")],
             "stream": [I18n.t("Стрим", "Stream"), I18n.t("как эфир Ame: LIVE и чат", "like Ame's stream: LIVE and chat")],
             "goldengate": ["Golden Gate", I18n.t("весь стол как macOS 27", "the whole desktop like macOS 27")],
@@ -31,6 +41,13 @@ Item {
         loColor: root.skin === "windose" ? Theme.windoseLine : Theme.lo
         sunken: root.checked
     }
+    Rectangle {
+        anchors.fill: parent
+        visible: root.activeFocus
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
+    }
 
     // the little window
     Item {
@@ -43,6 +60,62 @@ Item {
         SerpSkinPreview {  // serp-skin
             visible: root.skin === "serp"
             anchors.fill: parent
+        }
+        Rectangle {
+            visible: root.skin === "desktop10"
+            anchors.fill: parent
+            color: "#151a22"
+            Image {
+                anchors.fill: parent
+                source: root.skin === "desktop10" ? "file://" + Wallpapers.desktop10Default : ""
+                sourceSize: Qt.size(320, 180)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
+            Rectangle {
+                x: pic.width * 0.18
+                y: pic.height * 0.15
+                width: pic.width * 0.65
+                height: pic.height * 0.57
+                color: "#e7edf5"
+                Rectangle {
+                    y: parent.height * 0.19
+                    width: parent.width * 0.28
+                    height: parent.height - y
+                    color: "#c5d3e2"
+                }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        x: parent.width * 0.4
+                        y: parent.height * (0.27 + index * 0.23)
+                        width: parent.width * 0.47
+                        height: Math.max(2, parent.height * 0.06)
+                        color: index === 0 ? "#175d9e" : "#8a9eb3"
+                    }
+                }
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: Math.max(13, parent.height * 0.17)
+                color: Theme.desktop10Graphite
+                PxIcon {
+                    x: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "angel"
+                    pixel: 1
+                    ink: "#ecf2fa"
+                }
+                Rectangle {
+                    x: parent.width * 0.2
+                    width: parent.width * 0.12
+                    height: 2
+                    anchors.bottom: parent.bottom
+                    color: "#8ec8ff"
+                }
+            }
         }
         // classic: a bevelled window, a title bar, a grid of raised tiles
         Rectangle {
@@ -291,6 +364,9 @@ Item {
         anchors.top: pic.bottom
         anchors.topMargin: Theme.u * 2
         anchors.horizontalCenter: parent.horizontalCenter
+        width: parent.width - Theme.u * 6
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
         text: (root.checked ? "♡ " : "") + (root.names[root.skin] || [root.skin])[0]
         font.bold: true
     }
@@ -311,8 +387,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            GoldenGate.setSkin(root.skin);
-            Config.settingsUi.skinChosen = true;
+            root.forceActiveFocus();
             root.picked();
         }
     }

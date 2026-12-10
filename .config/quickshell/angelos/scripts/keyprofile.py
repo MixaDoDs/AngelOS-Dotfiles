@@ -2,7 +2,7 @@
 """Key binding profiles: every theme has its own niri keys.
 
   keyprofile.py status            -> {"profile", "want", "file", "files": {...}}
-  keyprofile.py apply pixel|macos -> the theme's profile in front (validated, atomic)
+  keyprofile.py apply pixel|macos|desktop10 -> the theme's profile in front (validated, atomic)
   keyprofile.py sync              -> the profile settings.json asks for (skin + mac.keys)
   keyprofile.py init              -> the profile files, if missing (templates/keybinds)
   keyprofile.py path              -> the file of the profile in front (what Settings edits)
@@ -35,12 +35,14 @@ the repository (changed, moved, removed), a key the repository adds comes in unl
 user's file binds it or the user removed it, every change of the user's stays. Workspace keys
 routed through angelOS or not (workspace-anim.py) count the same and keep the user's way.
 """
+from contextlib import ExitStack
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -55,10 +57,10 @@ SHELL = Path(__file__).resolve().parents[1]
 TEMPLATES = SHELL / "templates/keybinds"
 BACKUPS = HOME / ".local/state/angelos/backups"
 SETTINGS = HOME / ".config/angelos/settings.json"
-PROFILES = ("pixel", "macos")
-FILES = {"common": "keybinds-common.kdl", "pixel": "keybinds-pixel.kdl", "macos": "keybinds-macos.kdl"}
+PROFILES = ("pixel", "macos", "desktop10")
+FILES = {name: f"keybinds-{name}.kdl" for name in ("common", *PROFILES)}
 BINDS = re.compile(r'(?m)^\s*binds\s*\{')
-INCLUDE = re.compile(r'(?m)^\s*include\s+"(?:\./)?keybinds-(pixel|macos)\.kdl"')
+INCLUDE = re.compile(r'(?m)^\s*include\s+"(?:\./)?keybinds-(pixel|macos|desktop10)\.kdl"')
 HEADER = """// angelOS: the key profile of the theme in front — written by angelOS (scripts/keyprofile.py),
 // switched with the theme. Edit the profiles, not this file (Settings → Keyboard does):
 //   keybinds-common.kdl — both themes, keybinds-pixel.kdl — the pixel theme,
@@ -94,6 +96,8 @@ def wanted():
     except (OSError, ValueError):
         s = {}
     skin = (s.get("settingsUi") or {}).get("skin", "classic")
+    if skin == "desktop10":
+        return "desktop10"
     keys = (s.get("mac") or {}).get("keys", False)   # SettingsSchema: offered, never imposed
     return "macos" if skin == "goldengate" and keys is True else "pixel"
 
@@ -102,6 +106,32 @@ def validate(config):
     r = subprocess.run(["niri", "validate", "-c", str(config)], capture_output=True, text=True)
     if r.returncode:
         raise ValueError((r.stderr or r.stdout).strip()[-600:])
+
+
+def request(socket_path, message, resources):
+    conn = resources.enter_context(socket.socket(socket.AF_UNIX, socket.SOCK_STREAM))
+    conn.settimeout(4)
+    conn.connect(socket_path)
+    conn.sendall((json.dumps(message) + "\n").encode())
+    stream = resources.enter_context(conn.makefile(encoding="utf-8"))
+    reply = json.loads(stream.readline())
+    if "Ok" not in reply:
+        raise ValueError(reply.get("Err") or "niri did not answer the IPC request")
+    return conn, stream
+
+
+def config_loaded(events):
+    conn, stream = events
+    deadline = time.monotonic() + 4
+    while (left := deadline - time.monotonic()) > 0:
+        conn.settimeout(left)
+        line = stream.readline()
+        if not line:
+            break
+        result = json.loads(line).get("ConfigLoaded")
+        if result is not None:
+            return not result["failed"]
+    raise ValueError("niri did not confirm the key profile reload")
 
 
 def atomic_write(target, text):
@@ -173,9 +203,11 @@ def init():
             text = template(FILES["pixel"])
         atomic_write(CFG / FILES["pixel"], text)
         made.append(FILES["pixel"])
-    if not (CFG / FILES["macos"]).exists():
-        atomic_write(CFG / FILES["macos"], template(FILES["macos"]))
-        made.append(FILES["macos"])
+    for profile in PROFILES[1:]:
+        name = FILES[profile]
+        if not (CFG / name).exists():
+            atomic_write(CFG / name, template(name))
+            made.append(name)
     return {"made": made, "legacyBackup": str(folder) if folder else ""}
 
 
@@ -184,23 +216,39 @@ def apply(profile):
         raise ValueError("profile must be one of: " + ", ".join(PROFILES))
     BACKUPS.mkdir(parents=True, exist_ok=True)
     # keybinds.py and workspace-anim.py edit the profiles under the same lock
-    with (BACKUPS / ".anim.lock").open("w") as lock:
+    with (BACKUPS / ".anim.lock").open("w") as lock, ExitStack() as ipc:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        socket_path = os.environ.get("NIRI_SOCKET")
+        previous = current()
+        if socket_path and profile == "desktop10":
+            # A missing window is a no-op on a compositor with this action.
+            request(socket_path, {"Action": {"StackingArrow": {
+                "direction": "down", "id": 9007199254740991,
+            }}}, ipc)
         had = SELECTOR.exists()
         old = SELECTOR.read_text() if had else ""
         made = init()
         new = selector_text(profile, old if current() else "")
         if old == new:
+            if profile == "desktop10":
+                validate(CONFIG)
             return {"profile": profile, "changed": False, **made}
         with tempfile.TemporaryDirectory(prefix="angelos-keyprofile-") as tmp:
             staged = Path(tmp) / "niri"
             shutil.copytree(NIRI, staged, symlinks=True)
             (staged / "cfg/keybinds.kdl").write_text(new)
             validate(staged / "config.kdl")
+        events = None
+        if socket_path and "desktop10" in (profile, previous):
+            events = request(socket_path, "EventStream", ipc)
+            # The first ConfigLoaded is the state before this change.
+            config_loaded(events)
         folder = backup(SELECTOR)
         atomic_write(SELECTOR, new)
         try:
             validate(CONFIG)
+            if events and not config_loaded(events):
+                raise ValueError("niri rejected the key profile reload")
         except Exception:
             # back to what was there, a missing selector included (the first switch)
             if had:
@@ -298,7 +346,7 @@ def main():
             sys.stdout.write(text)
             return 0
         else:
-            raise ValueError("usage: keyprofile.py status | apply pixel|macos | sync | init | path | merge BASE OURS NEW")
+            raise ValueError("usage: keyprofile.py status | apply pixel|macos|desktop10 | sync | init | path | merge BASE OURS NEW")
     except (OSError, ValueError) as e:
         print(json.dumps({"error": str(e) or "niri rejected the key profile", "profile": current()}, ensure_ascii=False))
         return 1

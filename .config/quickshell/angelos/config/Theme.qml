@@ -23,7 +23,8 @@ Singleton {
     // night: the mode itself (the wallpaper's night variant, the lock's sky, what the programs
     // are told). dark: the interface has light text on dark surfaces — at night, and by day
     // in a day look that is dark
-    readonly property bool night: Config.appearance.mode === "dark" || (Config.appearance.mode === "auto" && autoDark)
+    readonly property string appearanceMode: desktop10 ? Config.desktop10Appearance.mode : Config.appearance.mode
+    readonly property bool night: appearanceMode === "dark" || (appearanceMode === "auto" && autoDark)
     readonly property bool dark: night || (!!dayLook && dayLook.dark === true)
 
     // ---- the day looks (Config.appearance.dayLook): the interface by day ----
@@ -152,7 +153,7 @@ Singleton {
         })
     readonly property string dayLookId: Config.appearance.dayLook in dayLooks ? Config.appearance.dayLook : "dusk"
     // the look on now: null at night, in the Golden Gate skin and for "scheme"
-    readonly property var dayLook: night || macLook || dayLookId === "scheme" ? null : dayLooks[dayLookId]
+    readonly property var dayLook: night || macLook || desktop10 || dayLookId === "scheme" ? null : dayLooks[dayLookId]
 
     function generated(isDark) {
         // the accent "from the wallpaper" is heaven's only: hell wears hell's own, one for every
@@ -495,7 +496,32 @@ Singleton {
         return f.desk ? f : Object.assign({}, legacyFor(isDark), f);
     }
     readonly property var schemeFlavor: (flavors[Config.appearance.flavor] || flavors.overdose)[night ? "dark" : "light"]
-    readonly property var flavor: dayLook || schemeFlavor
+    // Windows 10's own colours (1909): the dark and the light «mode for Windows», its blue (or the
+    // accent picked in Personalization → Colors); surfaces neutral grey, never tinted by the accent
+    readonly property color desktop10Accent: /^#[0-9a-f]{6}$/i.test(Config.desktop10Appearance.accent || "") ? Config.desktop10Appearance.accent : "#0078d7"
+    readonly property var desktop10Palette: dark ? ({
+        desk: "#101010", face: "#1f1f1f", faceAlt: "#2b2b2b", sunken: "#191919",
+        text: "#ffffff", textDim: "#ababab", edge: "#434343",
+        accent: hex(desktop10Accent), accent2: hex(mix(desktop10Accent, "#ffffff", 0.35)),
+        title1: Config.desktop10Appearance.accentBorders ? hex(desktop10Accent) : "#2b2b2b", title2: "#2b2b2b"
+    }) : ({
+        desk: "#e6e6e6", face: "#f2f2f2", faceAlt: "#e6e6e6", sunken: "#ffffff",
+        text: "#000000", textDim: "#5d5d5d", edge: "#c4c4c4",
+        accent: hex(desktop10Accent), accent2: hex(mix(desktop10Accent, "#000000", 0.25)),
+        title1: Config.desktop10Appearance.accentBorders ? hex(desktop10Accent) : "#ffffff", title2: "#ffffff"
+    })
+    // Windows 10's taskbar and its flyouts (Start, the action center): darker than the windows,
+    // the accent's own shade with «Start, taskbar, and action center», see-through with
+    // «Transparency effects» (and blurred, when the compositor blurs)
+    // (as on Windows 10, only in the dark mode)
+    readonly property bool desktop10AccentSurfaces: dark && Config.desktop10Appearance.accentSurfaces
+    readonly property bool desktop10Glass: Config.desktop10Appearance.transparency && Config.appearance.blur
+    readonly property color desktop10TaskbarSolid: desktop10AccentSurfaces ? mix(desktop10Accent, "#000000", 0.55) : dark ? "#101010" : "#eeeeee"
+    readonly property color desktop10Taskbar: Qt.alpha(desktop10TaskbarSolid, desktop10Glass ? 0.86 : 1)
+    readonly property color desktop10FlyoutSolid: desktop10AccentSurfaces ? mix(desktop10Accent, "#000000", 0.45) : dark ? "#1f1f1f" : "#e4e4e4"
+    readonly property color desktop10Flyout: Qt.alpha(desktop10FlyoutSolid, desktop10Glass ? 0.92 : 1)
+    readonly property color desktop10Graphite: "#202731"
+    readonly property var flavor: desktop10 ? desktop10Palette : dayLook || schemeFlavor
 
     // ---- the Golden Gate skin (Config.settingsUi.skin "goldengate"): macOS 27's colours ----
     // While the skin is on and the demon doesn't rule, the palette is a Mac's — light or dark,
@@ -606,9 +632,10 @@ Singleton {
             title2: macTone(dark, 0.08)
         })
     readonly property var base: macLook ? macBase : baseOf(flavor, dark, night)
-    readonly property color menuSurface: mix(face, accent, dark ? 0.08 : 0.04)
-    readonly property color menuHeader: mix(faceAlt, accent, dark ? 0.16 : 0.10)
-    readonly property color menuBorder: mix(faceAlt, accent, 0.32)
+    // (Desktop 10: Windows' neutral greys, the accent stays out of the surfaces)
+    readonly property color menuSurface: desktop10 ? (dark ? "#2b2b2b" : "#f2f2f2") : mix(face, accent, dark ? 0.08 : 0.04)
+    readonly property color menuHeader: desktop10 ? (dark ? "#3a3a3a" : "#e6e6e6") : mix(faceAlt, accent, dark ? 0.16 : 0.10)
+    readonly property color menuBorder: desktop10 ? (dark ? "#595959" : "#a0a0a0") : mix(faceAlt, accent, 0.32)
 
     // ---- tokens ----
     readonly property color desk: base.desk
@@ -637,12 +664,23 @@ Singleton {
     readonly property color selectText: zine ? (luminance(accent) > 0.3 ? "#17141f" : "#ffffff") : base.selectText
     readonly property color shadow: base.shadow
     // by day the interface is a zine: flat boxes (widgets/PxBox), an outline, a solid shadow
-    readonly property bool zine: !night && !macLook
+    readonly property bool zine: !night && !macLook && !desktop10
     readonly property real shadowAlpha: zine ? (dayLook && dayLook.shadowAlpha || 1) : dark ? 0.55 : 0.35
     // the Win10 skin (Config.settingsUi.skin "win10", the 2026-10-27 references): angelOS classic
     // with RetroUI's bubbles, hard shadows, striped progress and Start tiles (StartTiles).
     // The paradise only — hell and Golden Gate keep their own.
     readonly property bool win10: Config.ready && Config.settingsUi.skin === "win10" && !hell && !macLook
+    readonly property bool desktop10: Config.ready && Config.settingsUi.skin === "desktop10"
+        && (Config.desktop10Ready || Config.readOnly || Quickshell.env("ANGELOS_DEV") === "1" || Quickshell.env("ANGELOS_TEST") === "1")
+    // the system icon theme changed under a running shell (ThemeExport counts it): image://icon/
+    // urls don't name the theme, so the image cache kept handing out the old icons until a
+    // restart. A bumped count makes every url new; Quickshell's provider reads "?fallback=" only
+    // when the icon itself is missing, so the name after it is a mere marker.
+    property int iconRev: 0
+    function iconPath(name, check) {
+        const p = Quickshell.iconPath(name, check);
+        return p && iconRev && !p.includes("?") ? p + "?fallback=angelos-rev-" + iconRev : p;
+    }
     // the shell's own windows and menus (PxWindow, MenuLook): Win10's is a hard shadow stepped off
     // down-right, solid like RetroUI's; else the soft one
     readonly property color popShadow: win10 ? shadow : Qt.alpha(shadow, shadowAlpha)
@@ -911,9 +949,11 @@ Singleton {
     readonly property string defaultTitleFont: "Pixeloid Sans"
     readonly property string defaultBodyFont: "CozetteVector"
     readonly property string defaultMonoFont: "Pixeloid Mono"
-    readonly property string fontTitle: Config.appearance.fontTitle || defaultTitleFont
-    readonly property string fontBody: Config.appearance.fontBody || defaultBodyFont
-    readonly property string fontMono: Config.appearance.fontMono || defaultMonoFont
+    readonly property bool desktop10HasSegoe: macFamilies.includes("Segoe UI")
+    readonly property string desktop10Font: Config.desktop10Appearance.font === "Segoe UI" && desktop10HasSegoe ? "Segoe UI" : macFamilies.includes("Inter") ? "Inter" : "Noto Sans"
+    readonly property string fontTitle: desktop10 ? desktop10Font : Config.appearance.fontTitle || defaultTitleFont
+    readonly property string fontBody: desktop10 ? desktop10Font : Config.appearance.fontBody || defaultBodyFont
+    readonly property string fontMono: desktop10 ? (macFamilies.includes("Cascadia Mono") ? "Cascadia Mono" : macMono) : Config.appearance.fontMono || defaultMonoFont
     // glyph cell of known pixel fonts (scripts/fonts.py keeps the same numbers)
     readonly property var fontNative: ({
             "Pixeloid Sans": 9,
@@ -945,7 +985,7 @@ Singleton {
             return Math.max(1, Math.round(base * fs));
         return n * Math.max(1, Math.round(Math.max(1, Math.round(base / n)) * fs));
     }
-    readonly property int sizeTiny: fontPx(9, fontTitle)
+    readonly property int sizeTiny: fontPx(desktop10 ? 11 : 9, fontTitle)
     readonly property int sizeBody: fontPx(13, fontBody)
     readonly property int sizeTitle: fontPx(18, fontTitle)
     readonly property int sizeBig: fontPx(27, fontTitle)

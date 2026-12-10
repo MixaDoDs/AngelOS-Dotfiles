@@ -169,14 +169,107 @@ Singleton {
         delete m[screen];
         startButtons = m;
     }
+    // Desktop 10 with the taskbar on the main screen only (Taskbar → «Show taskbar on all
+    // displays» off): Start, the search and the action center open on a screen with a taskbar
+    function barScreen(screen) {
+        if (!screen || startButtons[screen] || !startButtons[primaryName])
+            return screen;
+        return primaryName;
+    }
     function openStart(screen) {
         // nothing said where (a Meta tap, IPC): the look's "open on" (StartPrefs)
-        screen = screen || StartPrefs.screenFor() || (focusedScreen ? focusedScreen.name : "");
+        screen = barScreen(screen || StartPrefs.screenFor() || (focusedScreen ? focusedScreen.name : ""));
         if (!screen || locked || setupLocked)
             return;
         sessionConfirm = "";
         launcherOpen = false;
+        searchScreen = "";
+        actionCenterScreen = "";
         startScreen = screen;
+    }
+    // Desktop 10's search, a flyout of its own as Windows 10's (modules/bar/Desktop10Search):
+    // the taskbar's search box or icon, or typing while Start is open, with what was typed
+    property string searchScreen: ""
+    property string searchPrefill: ""
+    property var searchButtons: ({})         // screen -> {item, window} of the taskbar's search
+    function registerSearchButton(screen, item, window) {
+        const m = Object.assign({}, searchButtons);
+        m[screen] = {
+            "item": item,
+            "window": window
+        };
+        searchButtons = m;
+    }
+    function unregisterSearchButton(screen, item) {
+        if (!searchButtons[screen] || searchButtons[screen].item !== item)
+            return;
+        const m = Object.assign({}, searchButtons);
+        delete m[screen];
+        searchButtons = m;
+    }
+    function openSearch(screen, text) {
+        screen = barScreen(screen || (focusedScreen ? focusedScreen.name : ""));
+        if (!screen || locked || setupLocked)
+            return;
+        searchPrefill = text || "";
+        sessionConfirm = "";
+        launcherOpen = false;
+        startScreen = "";
+        actionCenterScreen = "";
+        searchScreen = screen;
+    }
+    function closeSearch() {
+        searchScreen = "";
+    }
+    // typing in Desktop 10's Start: Start's own frame (its rect on the screen) turns into the
+    // search flyout's (Desktop10Search) instead of one fading out under the other
+    property rect searchMorphFrom: Qt.rect(0, 0, 0, 0)
+    function morphStartToSearch(from, text) {
+        const screen = startScreen;
+        searchMorphFrom = from;
+        openSearch(screen, text);
+    }
+    // Desktop 10's action center (modules/bar/Desktop10ActionCenter): the taskbar's bubble
+    property string actionCenterScreen: ""
+    function toggleActionCenter(screen) {
+        screen = barScreen(screen || (focusedScreen ? focusedScreen.name : ""));
+        if (actionCenterScreen !== "" && actionCenterScreen === screen) {
+            actionCenterScreen = "";
+            return;
+        }
+        if (!screen || locked || setupLocked)
+            return;
+        startScreen = "";
+        searchScreen = "";
+        actionCenterScreen = screen;
+    }
+    function closeActionCenter() {
+        actionCenterScreen = "";
+    }
+    function toggleSearch(screen) {
+        screen = barScreen(screen || (focusedScreen ? focusedScreen.name : ""));
+        if (searchScreen !== "" && searchScreen === screen)
+            closeSearch();
+        else
+            openSearch(screen, "");
+    }
+    // where a bar button ({item, window} of startButtons / searchButtons) is on a screen of
+    // width × height: a layer shell surface doesn't tell where the bar is, it comes from the bar
+    // window's anchors (and an auto-hidden taskbar's slide: its resting place)
+    function barButtonRect(b, width, height) {
+        if (!b || !b.item || !b.window)
+            return null;
+        const w = b.window, it = b.item;
+        const p = it.mapToItem(w.contentItem, 0, 0);
+        const s = w.slide || 0;
+        const e = BarLayout.edge;
+        const px = p.x + (e === "left" ? s : e === "right" ? -s : 0);
+        const py = p.y + (e === "bottom" ? -s : e === "top" ? s : 0);
+        const a = w.anchors || {};
+        const bottom = a.bottom && !a.top;
+        const wy = bottom ? height - w.height - (w.margins ? w.margins.bottom : 0) : (w.margins ? w.margins.top : 0);
+        const wx = a.left && a.right ? 0 : a.left ? (w.margins ? w.margins.left : 0) : a.right ? width - w.width - (w.margins ? w.margins.right : 0) : (width - w.width) / 2;
+        return Qt.rect(wx + px, wy + py, it.width, it.height);
     }
     signal dismissStartOverlay
     function closeStart(immediate) {
@@ -194,7 +287,9 @@ Singleton {
         openStart(screen);
     }
     function toggleStart(screen) {
-        screen = screen || StartPrefs.screenFor() || (focusedScreen ? focusedScreen.name : "");
+        // (the screen Start opens on: a Meta tap on a screen without a taskbar opens it on the main
+        // one, and the next tap there must close it, not open it again)
+        screen = barScreen(screen || StartPrefs.screenFor() || (focusedScreen ? focusedScreen.name : ""));
         if (startScreen === screen)
             closeStart();
         else
@@ -234,7 +329,8 @@ Singleton {
         if (!s || !ws || ws.active_window_id === null || ws.active_window_id === undefined)
             return false;
         const w = Niri.windows.find(x => x.id === ws.active_window_id);
-        const size = w && w.layout ? w.layout.window_size : null;
+        const l = Niri.layoutOf(w);
+        const size = l ? l.window_size : null;
         return !!size && size[0] >= s.width && size[1] >= s.height;
     }
     // nobody looks at this screen: locked, the first-run wizard over it, the idle screen over
@@ -264,7 +360,7 @@ Singleton {
     // angelOS's own windows are not counted: better to keep the wallpaper running than to stop a seen one.
     readonly property var _coveredMap: {
         const res = {};
-        const wins = Niri.windows;
+        const wins = Niri.withLayouts(Niri.windows);
         for (const s of screens) {
             const ws = Niri.activeWorkspace(s.name);
             if (!ws || !s.width || !s.height)

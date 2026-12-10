@@ -633,7 +633,7 @@ Singleton {
         return !w || Quickshell.screens.some(s => s.name === w.screen) ? (w ? w.screen : "") : Shell.primaryName;
     }
     function uidsFor(screen) {
-        return widgets.filter(w => screenOf(w) === screen).map(w => w.uid);
+        return Theme.desktop10 && !Config.desktop10Appearance.showWidgets ? [] : widgets.filter(w => screenOf(w) === screen).map(w => w.uid);
     }
     // Widgets never cover each other (translucent, one's text would show through the other's).
     // Their places are kept in pixels while their sizes follow the art pixel and the fonts, and

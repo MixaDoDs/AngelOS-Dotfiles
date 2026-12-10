@@ -128,6 +128,8 @@ Singleton {
             const own = map => Object.keys(map || {}).some(k => k.startsWith(output + ":"));
             if (own(Config.wallpaper.workspaces))
                 Config.wallpaper.workspaces = Niri.shiftDeskKeys(Config.wallpaper.workspaces, output);
+            if (own(Config.desktop10Wall.workspaces))
+                Config.desktop10Wall.workspaces = Niri.shiftDeskKeys(Config.desktop10Wall.workspaces, output);
             if (root.hellWall && own(root.hellWall.workspaces))
                 Story.player.hellWall = Object.assign({}, root.hellWall, {
                     "workspaces": Niri.shiftDeskKeys(root.hellWall.workspaces, output)
@@ -135,8 +137,38 @@ Singleton {
         }
     }
     // what the screens show: hell's once it is painted (until then the last picture stays)
-    readonly property var shown: hellOn && hellWall ? hellWall : Config.wallpaper
-    readonly property string stateKey: JSON.stringify([shown.fallback, shown.outputs, shown.workspaces])
+    readonly property bool desktop10: Theme.desktop10 && !hellOn
+    readonly property var heavenWall: desktop10 ? Config.desktop10Wall : Config.wallpaper
+    readonly property var shown: hellOn && hellWall ? hellWall : heavenWall
+    readonly property string desktop10Default: releasesDir + "/03-principality/wall-1-night.png"
+    readonly property int fillMode: !desktop10 ? Image.PreserveAspectCrop
+        : Config.desktop10Wall.fit === "contain" ? Image.PreserveAspectFit
+        : Config.desktop10Wall.fit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
+    readonly property string stateKey: JSON.stringify([desktop10, shown.fallback, shown.outputs, shown.workspaces])
+    // Watch only paths this mode actually uses; the existing fitter handles files that Qt cannot decode.
+    readonly property var desktop10Paths: desktop10 ? [...new Set([shown.fallback, ...Object.values(shown.outputs || {}), ...Object.values(shown.workspaces || {})]
+        .filter(p => typeof p === "string" && p !== "").map(p => Config.expand(p)))] : []
+    property var desktop10Missing: []
+    Timer {
+        id: checkWalls
+        interval: 10000
+        repeat: true
+        triggeredOnStart: true
+        running: root.desktop10Paths.length > 0
+        onTriggered: if (!wallCheck.running)
+            wallCheck.running = true
+    }
+    onDesktop10PathsChanged: {
+        if (desktop10Paths.length)
+            checkWalls.restart();
+    }
+    Process {
+        id: wallCheck
+        command: ["sh", "-c", 'for path; do [ -f "$path" ] && [ -r "$path" ] || printf "%s\\0" "$path"; done', "sh"].concat(root.desktop10Paths)
+        stdout: StdioCollector {
+            onStreamFinished: root.desktop10Missing = text.split("\0").filter(Boolean)
+        }
+    }
     readonly property var list: hellOn ? hellImages : images
     readonly property string hellPack: Config.home + "/Pictures/Hell"
     readonly property string hellCache: Config.home + "/.local/share/angelos/hell-pack"
@@ -181,9 +213,18 @@ Singleton {
 
     // what was picked for the screen's workspace (any file of the wallpaper) …
     function raw(output, idx) {
+        if (desktop10)
+            return desktop10Background("workspace", output, idx);
         const w = shown;
         const p = (w.workspaces || {})[key(output, idx)] || (w.outputs || {})[output] || w.fallback || (shown === Config.wallpaper ? (releaseWall() || images[0]) : "") || "";
         return Config.expand(p);
+    }
+    function desktop10Background(scope, output, idx) {
+        const w = Config.desktop10Wall;
+        const path = (scope === "workspace" && (w.workspaces || {})[key(output, idx)])
+            || (scope !== "mode" && (w.outputs || {})[output]) || w.fallback;
+        const p = typeof path === "string" ? Config.expand(path) : "";
+        return !p || desktop10Missing.includes(p) || fitFailed.includes(p) ? desktop10Default : p;
     }
     // … and the file of it the screen shows (its pixel copy when pixel wallpapers are on)
     function resolve(output, idx) {
@@ -212,7 +253,7 @@ Singleton {
     // shows — the desktop, the lock, the login screen, the alive wallpaper (the theme's colours
     // still come from the picture itself: services/PaletteGenerator). Pixel art, and a GIF that
     // moves, stay as they are. Heaven's only: hell's paintings are the circle's.
-    readonly property bool pixelOn: Config.wallpaper.pixel && !hellOn
+    readonly property bool pixelOn: Config.wallpaper.pixel && !hellOn && !desktop10
     property var pixeled: ({})         // key (path, screen, the numbers) -> the script's JSON
     property var pixelOrigin: ({})     // a copy -> the picture it was made from
     property string pixelBusy: ""      // the picture being redrawn now
@@ -461,6 +502,8 @@ Singleton {
         return best;
     }
     function pick(path, output) {
+        if (desktop10)
+            return path === desktop10Default ? pickFor(path, aspectOf(output), true) : path;
         return path ? pickFor(path, aspectOf(output), Theme.night) : path;
     }
     Process {
@@ -611,19 +654,19 @@ Singleton {
         Achievements.note("wallpaper.set");
         if (hellOn)
             return _hellEdit(w => path ? w.outputs[output] = path : delete w.outputs[output]);
-        Config.setIn(Config.wallpaper, "outputs", output, path);
+        Config.setIn(heavenWall, "outputs", output, checkPick(path));
     }
     function setForWorkspace(output, idx, path) {
         Achievements.note("wallpaper.set");
         if (hellOn)
             return _hellEdit(w => path ? w.workspaces[key(output, idx)] = path : delete w.workspaces[key(output, idx)]);
-        Config.setIn(Config.wallpaper, "workspaces", key(output, idx), path);
+        Config.setIn(heavenWall, "workspaces", key(output, idx), checkPick(path));
     }
     // one picture for another wherever it is put up (heaven's: everywhere, a monitor, a desk) —
     // a scene made from it (services/SceneMaker) and back; nowhere: on that screen
     function swapPicture(from, to, output) {
         scan();
-        const w = Config.wallpaper;
+        const w = heavenWall;
         let n = 0;
         if (w.fallback && sameSet(w.fallback, from)) {
             w.fallback = to;
@@ -650,9 +693,54 @@ Singleton {
                 w.outputs = {};
                 w.workspaces = {};
             });
-        Config.wallpaper.fallback = path;
-        Config.wallpaper.outputs = ({});
-        Config.wallpaper.workspaces = ({});
+        heavenWall.fallback = checkPick(path);
+        heavenWall.outputs = ({});
+        heavenWall.workspaces = ({});
+    }
+    function checkPick(path) {
+        const p = Config.expand(path);
+        if (desktop10 && p) {
+            fitFailed = fitFailed.filter(f => f !== p);
+            desktop10Missing = desktop10Missing.filter(f => f !== p);
+        }
+        return path;
+    }
+    function setDesktop10Background(scope, output, workspace, path) {
+        if (!desktop10)
+            return;
+        if (scope === "workspace" && output)
+            setForWorkspace(output, workspace, path);
+        else if (scope === "output" && output)
+            setForOutput(output, path);
+        else
+            Config.desktop10Wall.fallback = checkPick(path);
+    }
+    readonly property bool desktop10Picking: desktop10Picker.running
+    property string desktop10PickerError: ""
+    function pickDesktop10File(scope, output, workspace) {
+        if (!desktop10 || desktop10Picker.running)
+            return;
+        desktop10Picker.destination = {scope, output, workspace};
+        desktop10PickerError = "";
+        desktop10Picker.running = true;
+    }
+    Process {
+        id: desktop10Picker
+        property var destination: ({})
+        command: ["python3", Quickshell.shellDir + "/scripts/pick-file.py", "--remember", "desktop10-background", I18n.t("Выбрать фоновое изображение", "Choose a background image"), I18n.t("Изображения", "Images"), "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"]
+        onExited: code => {
+            if (code > 1)
+                root.desktop10PickerError = I18n.t("Не удалось открыть окно выбора файла.", "The file chooser could not open.");
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.replace(/\n$/, "");
+                if (!root.desktop10 || !path.startsWith("/"))
+                    return;
+                const d = desktop10Picker.destination;
+                root.setDesktop10Background(d.scope, d.output, d.workspace, path);
+            }
+        }
     }
     function random(output) {
         const images = heads;

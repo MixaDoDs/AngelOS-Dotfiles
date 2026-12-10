@@ -17,21 +17,11 @@ Item {
     layer.enabled: hellBar
     layer.effect: HellBarTint {}
 
-    readonly property string resolved: {
-        let name = iconName;
-        if (!name && appId) {
-            // the entries may come after the icon (a restart): look again once they're in
-            void DesktopEntries.applications.values;
-            const e = DesktopEntries.heuristicLookup(appId);
-            name = e && e.icon ? e.icon : appId;
-        }
-        if (!name)
-            return "";
-        if (name.startsWith("/") || name.includes("://"))
-            return name.startsWith("/") ? "file://" + name : name;
-        // none in the icon theme: a pixel icon of ours for it (StdIcon), else the window below
-        return Quickshell.iconPath(name, true) || Quickshell.iconPath(name.toLowerCase(), true) || StdIcon.pixel(name);
-    }
+    // the window's pid, when known: services/AppLookup finds a flatpak or a launched .desktop by it
+    property int pid: 0
+    // (services/AppLookup: the one resolver, kept per app — the entries may come after the icon
+    // at a restart: it looks again once they're in)
+    readonly property string resolved: AppLookup.icon(appId, pid, iconName)
 
     implicitWidth: size
     implicitHeight: size
@@ -46,7 +36,7 @@ Item {
     PxIcon {
         anchors.centerIn: parent
         visible: root.resolved === ""
-        name: "window"
+        name: Theme.desktop10 ? "app" : "window"
         pixel: Math.max(1, Math.floor(root.size / 10))
     }
 }

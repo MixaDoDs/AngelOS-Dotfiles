@@ -34,6 +34,7 @@ FILES = [
     NIRI / "config.kdl", NIRI / "cfg/autostart.kdl", NIRI / "cfg/keybinds.kdl", NIRI / "cfg/rules.kdl",
     # the themes' key profiles (scripts/keyprofile.py; keybinds.kdl only picks one of them)
     NIRI / "cfg/keybinds-common.kdl", NIRI / "cfg/keybinds-pixel.kdl", NIRI / "cfg/keybinds-macos.kdl",
+    NIRI / "cfg/keybinds-desktop10.kdl",
     HOME / ".config/kitty/kitty.conf", HOME / ".config/foot/foot.ini",
     HOME / ".config/alacritty/alacritty.toml",
     HOME / ".config/gtk-3.0/gtk.css", HOME / ".config/gtk-4.0/gtk.css",
@@ -242,7 +243,7 @@ def to_angelos(restart=True, validate=True):
     # `angelos run` inside it sets the renderer environment (bin/angelos) before qs
     edit(NIRI / "cfg/autostart.kdl", lambda t: one_voxtype(re.sub(r'spawn-at-startup\s+(?:"noctalia"|"qs"\s+"-c"\s+"angelos"\s+"-n"|"angelos"\s+"run")', 'spawn-at-startup "angelos" "start"', t)))
     edit(NIRI / "config.kdl", lambda t: t.replace('include "noctalia.kdl"', 'include "angelos.kdl"'))
-    for keys in ("keybinds.kdl", "keybinds-common.kdl", "keybinds-pixel.kdl", "keybinds-macos.kdl"):
+    for keys in ("keybinds.kdl", "keybinds-common.kdl", "keybinds-pixel.kdl", "keybinds-macos.kdl", "keybinds-desktop10.kdl"):
         edit(NIRI / "cfg" / keys, lambda t, k=keys: patch_keys(t, extras=k == "keybinds.kdl"))
     edit(NIRI / "cfg/rules.kdl", patch_rules)
     edit(HOME / ".config/kitty/kitty.conf", lambda t: t.replace("include themes/noctalia.conf", "include themes/angelos.conf"))

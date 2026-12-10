@@ -1,44 +1,44 @@
 # angelOS wallpaper / dark
 [colors.primary]
-background = '#131622'
-foreground = '#fafafa'
+background = '#101010'
+foreground = '#ffffff'
 
 [colors.cursor]
-text = '#131622'
-cursor = '#576db3'
+text = '#101010'
+cursor = '#8764b8'
 
 [colors.vi_mode_cursor]
-text = '#131622'
-cursor = '#909ecc'
+text = '#101010'
+cursor = '#b19ad1'
 
 [colors.selection]
-text = '#131622'
-background = '#576db3'
+text = '#101010'
+background = '#8764b8'
 
 [colors.search.matches]
-foreground = '#131622'
-background = '#909ecc'
+foreground = '#101010'
+background = '#b19ad1'
 
 [colors.search.focused_match]
-foreground = '#131622'
-background = '#576db3'
+foreground = '#101010'
+background = '#8764b8'
 
 [colors.normal]
-black   = '#131622'
+black   = '#101010'
 red     = '#e36b78'
 green   = '#8eaf73'
 yellow  = '#d8b56b'
-blue    = '#909ecc'
-magenta = '#576db3'
+blue    = '#b19ad1'
+magenta = '#8764b8'
 cyan    = '#72b7b0'
-white   = '#fafafa'
+white   = '#ffffff'
 
 [colors.bright]
-black   = '#b4b5b7'
+black   = '#ababab'
 red     = '#f58b98'
 green   = '#aacf93'
 yellow  = '#efd18b'
-blue    = '#909ecc'
-magenta = '#576db3'
+blue    = '#b19ad1'
+magenta = '#8764b8'
 cyan    = '#92d7d0'
-white   = '#fafafa'
+white   = '#ffffff'

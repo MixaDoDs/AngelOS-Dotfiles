@@ -21,16 +21,18 @@ Text {
     color: Serp.on && mac ? (dim ? Serp.subtext1 : Serp.text) : dim ? (p5 ? Theme.p5Dim : Theme.textDim) : (p5 ? Theme.p5Black : Theme.text)  // serp-skin
     font.family: script ? Theme.fontScript : mac ? (Serp.on ? Serp.font : kind === "mono" ? Theme.macMono : Theme.macFont) : p5Body ? Theme.fontP5Body : kind === "body" ? Theme.fontBody : kind === "mono" ? Theme.fontMono : Theme.fontTitle  // serp-skin
     font.pixelSize: script ? Theme.scriptPx(Math.max(basePx, Theme.sizeTiny + 2)) : p5Body ? Theme.p5BodyPx(basePx) : basePx
-    font.weight: (mac && (kind === "title" || kind === "big" || kind === "huge")) || (p5 && kind !== "mono") ? Font.Bold : Font.Normal
-    font.hintingPreference: mac ? Font.PreferVerticalHinting : Font.PreferFullHinting
+    // (Desktop 10: Medium, not Regular — Inter's Regular drawn by Qt came out much thinner than
+    // Segoe UI on Windows; the owner, 09.12: "a little thicker")
+    font.weight: (mac && (kind === "title" || kind === "big" || kind === "huge")) || (p5 && kind !== "mono") ? Font.Bold : Theme.desktop10 && !mac && !script && kind !== "mono" ? Font.Medium : Font.Normal
+    font.hintingPreference: mac || Theme.desktop10 ? Font.PreferVerticalHinting : Font.PreferFullHinting
     // a fractional screen scale (1.25, 1.5; the window's own ratio, the screen's is rounded up): the
     // pixel faces came out with soft grey edges (#119) — hard edges instead, a column now and then
     // a pixel wider. NativeRendering only (QtRendering ignores it)
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool fractional: Math.abs(dpr - Math.round(dpr)) > 0.01
-    antialiasing: !(fractional && !script && !mac)
+    antialiasing: !(fractional && !script && !mac && !Theme.desktop10)
     readonly property bool zoomed: Theme.zoomedFor(parent)
-    renderType: script || mac || zoomed ? Text.QtRendering : Text.NativeRendering
+    renderType: script || mac || Theme.desktop10 || zoomed ? Text.QtRendering : Text.NativeRendering
     verticalAlignment: Text.AlignVCenter
     // AutoText would render HTML found in window titles, track names or the
     // clipboard (<img src=…> even fetches remote images). Opt in per use.

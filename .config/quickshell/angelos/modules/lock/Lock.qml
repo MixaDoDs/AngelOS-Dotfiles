@@ -106,7 +106,6 @@ Scope {
         success();
         if (!previewing)
             HeavenStars.unlocked(fails);
-        fails = 0;
         if (fx === "none" && hold === 0) {
             leave();
             return;
@@ -200,6 +199,7 @@ Scope {
             if (Shell.locked) {
                 root.lockedAt = Date.now();
                 root.status = "";
+                root.fails = 0;
                 root.unlocking = false;
                 root.revealing = false;
                 root.revealGo = false;

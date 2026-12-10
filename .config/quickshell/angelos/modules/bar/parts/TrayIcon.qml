@@ -20,10 +20,10 @@ PxButton {
     checked: menu.visible
     TintedImage {
         anchors.centerIn: parent
-        size: Theme.u * 11
+        size: Theme.desktop10 ? Math.max(16, Theme.fit(9)) : Theme.u * 11
         source: StdIcon.safe(root.tray ? root.tray.icon : "", "application-x-executable")
         fallback: StdIcon.safe("", "application-x-executable")
-        mode: root.hovered ? "off" : Config.bar.trayTint
+        mode: Theme.desktop10 || root.hovered ? "off" : Config.bar.trayTint
     }
     onClicked: {
         if (tray.onlyMenu)
@@ -38,6 +38,19 @@ PxButton {
     WheelHandler {
         acceptedDevices: PointerDevice.AllDevices
         onWheel: w => root.tray.scroll(w.angleDelta.y, false)
+    }
+    // Desktop 10: dragged off the taskbar, it goes under «^» (Windows 10's)
+    transform: Translate {
+        x: drag.active ? drag.activeTranslation.x : 0
+        y: drag.active ? drag.activeTranslation.y : 0
+    }
+    z: drag.active ? 10 : 0
+    DragHandler {
+        id: drag
+        enabled: Theme.desktop10 && !Config.desktop10Appearance.trayShowAll
+        target: null
+        onActiveChanged: if (!active && (Math.abs(activeTranslation.y) > root.height * 0.8 || Math.abs(activeTranslation.x) > root.width * 3))
+            Desktop10Tray.setOnTaskbar(root.tray, false)
     }
     TrayMenu {
         id: menu

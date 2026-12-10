@@ -1,1 +1,215 @@
-/* angelOS: the colours live in the angelOS-a/b GTK theme now (gtk-live.py) */
+/* angelOS Desktop 10 / dark (GTK 3) — generated (templates/gtk3-desktop10.css).
+   The Desktop 10 skin: Windows 10's flat controls over adw-gtk3 in its greys — square grey
+   buttons that take a 2 px outline under the pointer, fields with a 2 px frame that turns the
+   accent on focus, square menus and popovers with a hairline, the accent on selections. The
+   title bar (header bar) in Windows' title colour: the accent with «Title bars and window
+   borders» on, else white or dark; its buttons come with templates/gtk3-decor-desktop10.css. */
+@define-color accent_color #8764b8;
+@define-color accent_bg_color #8764b8;
+@define-color accent_fg_color #ffffff;
+@define-color destructive_bg_color #ff4f6d;
+@define-color destructive_fg_color #ffffff;
+@define-color error_bg_color #ff4f6d;
+@define-color error_fg_color #ffffff;
+@define-color window_bg_color #101010;
+@define-color window_fg_color #ffffff;
+@define-color view_bg_color #101010;
+@define-color view_fg_color #ffffff;
+@define-color headerbar_bg_color #8764b8;
+@define-color headerbar_fg_color #aNaNaN;
+@define-color headerbar_backdrop_color #2b2b2b;
+@define-color popover_bg_color #1f1f1f;
+@define-color popover_fg_color #ffffff;
+@define-color card_bg_color #1f1f1f;
+@define-color card_fg_color #ffffff;
+@define-color dialog_bg_color #101010;
+@define-color dialog_fg_color #ffffff;
+@define-color sidebar_bg_color #1f1f1f;
+@define-color sidebar_fg_color #ffffff;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color #ffffff;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+
+@define-color borders #3f3f3f;
+
+window,
+window.csd,
+window.solid-csd,
+decoration,
+.window-frame,
+list,
+list row,
+notebook,
+notebook > header tab,
+progressbar trough,
+progressbar progress,
+treeview,
+.view,
+menu,
+.menu,
+popover.background,
+popover.background > contents,
+tooltip.background {
+    border-radius: 0;
+}
+decoration {
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 0 1px #3f3f3f;
+}
+
+button:not(.flat):not(.titlebutton):not(.link),
+combobox button.combo {
+    background-color: #333333;
+    background-image: none;
+    color: #ffffff;
+    border: 2px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+}
+button:not(.flat):not(.titlebutton):not(.link):hover,
+combobox button.combo:hover {
+    border-color: #858585;
+}
+button:not(.flat):not(.titlebutton):not(.link):active,
+button:not(.flat):not(.titlebutton):not(.link):checked,
+combobox button.combo:checked {
+    background-color: #666666;
+    border-color: #666666;
+}
+button.suggested-action:not(.flat),
+button.default:not(.flat) {
+    background-color: #8764b8;
+    color: #ffffff;
+}
+button.flat:hover {
+    background-color: alpha(#ffffff, 0.1);
+    border-radius: 0;
+}
+entry,
+spinbutton:not(.vertical) {
+    background-color: #1f1f1f;
+    color: #ffffff;
+    border: 2px solid #808080;
+    border-radius: 0;
+    box-shadow: none;
+}
+entry:hover,
+spinbutton:not(.vertical):hover {
+    border-color: #ffffff;
+}
+entry:focus,
+spinbutton:focus {
+    border-color: #8764b8;
+    box-shadow: none;
+}
+spinbutton entry,
+combobox entry,
+.linked > entry + button.combo {
+    border: none;
+    box-shadow: none;
+}
+menu,
+.menu,
+popover.background > contents,
+tooltip.background {
+    background-color: #2b2b2b;
+    border: 1px solid #3f3f3f;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+menu menuitem:hover,
+.menu menuitem:hover,
+popover modelbutton:hover {
+    background-color: #414141;
+    color: #ffffff;
+    border-radius: 0;
+}
+notebook > header tab:checked {
+    box-shadow: inset 0 -2px #8764b8;
+}
+scale > trough,
+progressbar > trough {
+    background-color: #808080;
+    border-radius: 0;
+    min-height: 2px;
+}
+scale > trough > highlight,
+progressbar > trough > progress {
+    background-color: #8764b8;
+    border-radius: 0;
+}
+scale slider {
+    min-width: 8px;
+    min-height: 24px;
+    margin: -11px -4px;
+    border-radius: 4px;
+    background-color: #8764b8;
+    border: none;
+    box-shadow: none;
+}
+scale slider:hover {
+    background-color: #ffffff;
+}
+checkbutton check,
+check {
+    border-radius: 0;
+}
+scrollbar slider {
+    border-radius: 0;
+    background-color: #4d4d4d;
+}
+scrollbar slider:hover {
+    background-color: #7a7a7a;
+}
+
+/* Helium and Chromium on the "GTK" theme read their colours from style paths of their own, made of
+   nodes hung straight under a window (ui/gtk/gtk_color_mixers.cc), so these rules reach no real
+   GTK app. Text selection — the address bar, fields, the page: adw-gtk3's quarter of the accent
+   over the window colour is almost black on black there; ours is the accent itself, a softer one
+   in an unfocused window. GTK 3 drops a rule with :focus-within, so the selectors leave it out.
+   Their bar: Helium paints the tab strip, the open tab and the toolbar in the one colour it reads
+   as the window's, and fills no other tab (GtkUi answers SHOULD_FILL_BACKGROUND_TAB_COLOR with
+   0), so on the window colour itself the whole top of the browser was one dark slab. A real
+   widget always carries a text direction, Chromium's nodes never do: `:not(:dir(ltr)):not(:dir(rtl))`
+   is a window only it has. There the bar takes a colour the theme keeps for it (palette keys
+   browserBar and browserBarText: the title bars' colour unless Settings → Windows picks
+   another), and the address field stays the window colour — a field cut into the
+   bar. The frame colour (menubar with the system title bar, headerbar.header-bar with
+   Chromium's own) is what Helium gives the «+» button and, blended, a tab under the pointer:
+   a step lighter. The other tabs' titles dim (label.title under the frame node), the open
+   one keeps the bar's text colour. */
+window > textview.view > text > selection,
+window > textview.view > text > selection:focus {
+    background-color: @accent_bg_color;
+    color: @window_fg_color;
+}
+window > textview.view:backdrop > text:backdrop > selection:backdrop {
+    background-color: mix(@accent_bg_color, @window_bg_color, 0.3);
+    color: @window_fg_color;
+}
+window.background:not(:dir(ltr)):not(:dir(rtl)) {
+    background-color: #8764b8;
+}
+window.background:not(:dir(ltr)):not(:dir(rtl)) > label,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > button.flat.scale,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > button.flat.scale > image {
+    color: #aNaNaN;
+}
+window.background:not(:dir(ltr)):not(:dir(rtl)) > label:disabled {
+    color: alpha(#aNaNaN, 0.5);
+}
+window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar {
+    background-color: mix(#8764b8, #aNaNaN, 0.2);
+    background-image: none;
+}
+window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar:backdrop,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar:backdrop {
+    background-color: mix(#8764b8, #aNaNaN, 0.1);
+}
+window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar > label.title,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar:backdrop > label.title,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar > label.title,
+window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar:backdrop > label.title {
+    color: mix(#aNaNaN, #8764b8, 0.45);
+}

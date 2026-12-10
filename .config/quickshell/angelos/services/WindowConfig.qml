@@ -90,7 +90,7 @@ Singleton {
     // (niri floats the windows itself, gives them title bars and puts the columns back after);
     // Mod+Ctrl+Shift+M and the bar's mode button flip it too. Golden Gate is always Desktop and
     // leaves the switch alone, so the pixel skins get back what they had.
-    readonly property bool floatAll: GoldenGate.on || Config.windows.floatAll
+    readonly property bool floatAll: GoldenGate.on || Theme.desktop10 || Config.windows.floatAll
     // angel-niri's Desktop: it keeps the empty desk at the end out of sight, a "+" opens it
     // (Niri.openSpareDesk): Mission Control's, the Golden Gate menu bar's (MacDesks). Shown while
     // the last desk has windows (niri's own test: an empty last desk in front is the new one)
@@ -103,7 +103,7 @@ Singleton {
     signal modeFlipped(bool desktop, bool locked)
     property var _floatedByUs: []
     function setFloatAll(on) {
-        if (GoldenGate.on) {
+        if (GoldenGate.on || Theme.desktop10) {
             modeFlipped(true, true);
             return;
         }
@@ -158,7 +158,7 @@ Singleton {
     // angel-niri (our fork, Niri.nativeMinimize): square windows get pixel staircase corners —
     // two steps of one 2 px art pixel, the corner the GTK and Qt themes draw (templates/niri.kdl).
     // Not in Golden Gate, whose windows round like a Mac's
-    readonly property bool pixelCorners: Niri.nativeMinimize && Config.windows.pixelCorners && !GoldenGate.on
+    readonly property bool pixelCorners: Niri.nativeMinimize && Config.windows.pixelCorners && !GoldenGate.on && !Theme.desktop10
     function applyCorners() {
         if (Niri.nativeMinimize)
             Niri.action("SetPixelCorners", {
@@ -180,7 +180,7 @@ Singleton {
     onPixelShadowChanged: applyShadow()
     // angel-niri: the overview in pixels — sharp thumbnails, a pixel frame and
     // the desk's number in the title font (its native size × the art pixel) by each workspace
-    readonly property bool pixelOverview: Niri.nativeMinimize && Config.windows.pixelOverview && !GoldenGate.on
+    readonly property bool pixelOverview: Niri.nativeMinimize && Config.windows.pixelOverview && !GoldenGate.on && !Theme.desktop10
     readonly property string overviewFont: Theme.fontTitle + " " + (Theme.fontNative[Theme.fontTitle] || 9) * Theme.u
     function applyOverview() {
         if (Niri.nativeMinimize)
@@ -350,15 +350,19 @@ Singleton {
         applyStacking();
     }
     function applyStacking() {
-        if (Niri.nativeMinimize)
+        // On a shell restart the compositor already has the windows and their snap state.
+        // Wait for the saved skin's key profile before sending a different stacking state.
+        if (Config.ready && Niri.nativeMinimize &&
+            (Config.settingsUi.skin !== "desktop10" || Theme.desktop10))
             Niri.action("SetStackingMode", {
                 "on": floatAll,
-                "title_font": overviewFont,
+                "gather": !Theme.desktop10,
+                "title_font": Theme.desktop10 ? Theme.fontTitle + " 12" : overviewFont,
                 // the pixel bars: "light" in a light heaven, the inactive ones pale instead of dark
-                "title_style": GoldenGate.on ? "mac" : !Theme.dark && !Angel.demon ? "light" : "win98",
+                "title_style": GoldenGate.on ? "mac" : Theme.desktop10 ? (Theme.dark ? "desktop10-dark" : "desktop10-light") : !Theme.dark && !Angel.demon ? "light" : "win98",
                 // one side for every window, by the skin (GTK's follows it, gtk-live.py): Desktop
                 // as Windows 11, the Golden Gate as macOS — the owner, 26.10
-                "title_buttons": GoldenGate.on ? "left" : "right",
+                "title_buttons": GoldenGate.on ? "left" : Theme.desktop10 && Config.desktop10Appearance.buttonsSide === "left" ? "left" : "right",
                 // Golden Gate: Settings → Windows → «The green light» (fullscreen as on a Mac, or maximize)
                 "green": GoldenGate.on && Config.mac.greenButton !== "maximize" ? "fullscreen" : "maximize",
                 // Settings → Halo → «Windows and the Halo» → around it (it reserves nothing itself
@@ -369,15 +373,20 @@ Singleton {
                 "notch": aroundHalo ? Halo.notch : 0,
                 "notch_outputs": (Config.halo.screens || []).join(","),
                 // Settings → Windows → «Window buttons» (GTK's follow, gtk-live.py)
-                "button_look": Config.windows.buttonLook === "keys" ? "keys" : "glyphs"
+                // Desktop 10: Personalization → Colors → «Window buttons» (Windows 10, 11 or angelOS's)
+                "button_look": Theme.desktop10 ? (["win10", "win11", "angel"].includes(Config.desktop10Appearance.titleButtons) ? Config.desktop10Appearance.titleButtons : "win10") : Config.windows.buttonLook === "keys" ? "keys" : "glyphs",
+                // Desktop 10 → Personalization → Colours → «Title bars and window borders»: the
+                // active bar in the accent, else white or dark as Windows 11's (an older
+                // angel-niri ignores the key and keeps the accent bars)
+                "title_accent": Theme.desktop10 && Config.desktop10Appearance.accentBorders
             });
     }
-    readonly property bool aroundHalo: Config.halo.enabled && Config.halo.windows === "maximized"
+    readonly property bool aroundHalo: !Theme.desktop10 && Config.halo.enabled && Config.halo.windows === "maximized"
     onFloatAllChanged: {
         applyStacking();
         memoryDaemon.tell();
     }
-    readonly property var _stackingLook: [GoldenGate.on, Config.mac.greenButton, Config.halo.windows, Config.halo.enabled, Halo.strip, Halo.notch, String(Config.halo.screens), Config.windows.buttonLook]
+    readonly property var _stackingLook: [Config.ready, Config.settingsUi.skin, GoldenGate.on, Theme.desktop10, Config.mac.greenButton, Config.halo.windows, Config.halo.enabled, Halo.strip, Halo.notch, String(Config.halo.screens), Config.windows.buttonLook, Config.desktop10Appearance.accentBorders, Config.desktop10Appearance.titleButtons, Config.desktop10Appearance.buttonsSide]
     on_StackingLookChanged: applyStacking()
     Connections {
         target: Theme
@@ -408,8 +417,21 @@ Singleton {
         onTriggered: root._settled = true
     }
     Connections {
+        target: Shell
+        function onLockedChanged() {
+            if (!Shell.locked && Theme.desktop10)
+                root.applyStacking();
+        }
+    }
+    Connections {
         target: Niri
+        function onWindowOpened(id) {
+            const output = StartApps.monitorForWindow(Niri.windows.find(window => window.id === id));
+            if (output)
+                Niri.moveWindowToMonitor(id, output);
+        }
         function onMinimizeProbedChanged() {
+            root.applyBackgroundApps();
             root.applyCorners();
             root.applyShadow();
             root.applyOverview();
@@ -422,6 +444,28 @@ Singleton {
             root.applyDeskThrow();
             root.applyStacking();
         }
+    }
+
+    readonly property var backgroundApps: Config.windows.backgroundApps || []
+    property bool backgroundAppsSupported: false
+    property bool backgroundAppsProbed: false
+    function setBackgroundApp(appId, on) {
+        if (!appId)
+            return;
+        Config.windows.backgroundApps = on ? Array.from(new Set(backgroundApps.concat([appId]))) : backgroundApps.filter(id => id !== appId);
+    }
+    function applyBackgroundApps() {
+        if (!Config.ready || !Niri.minimizeProbed)
+            return;
+        Niri.request({"Action": {"SetBackgroundApps": {"apps": backgroundApps}}}, (ok, err) => {
+            backgroundAppsSupported = !err;
+            backgroundAppsProbed = true;
+        }, true);
+    }
+    onBackgroundAppsChanged: applyBackgroundApps()
+    Connections {
+        target: Config
+        function onReadyChanged() { root.applyBackgroundApps(); }
     }
 
     readonly property bool busy: writer.running

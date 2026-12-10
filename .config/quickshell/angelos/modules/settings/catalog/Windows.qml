@@ -35,6 +35,7 @@ CatPage {
         icon: "close"
         CatChoice {
             id: rightRow
+            present: !Theme.desktop10
             preview: "TaskClose"
             label: I18n.t("ПКМ по кнопке окна на панели", "Right-click a window button")
             hint: ({
@@ -675,6 +676,35 @@ CatPage {
                         if (w)
                             WindowConfig.setPlace(v, WindowConfig.placeOf(w));
                     }
+                }
+            }
+        }
+    }
+    CatGroup {
+        name: "background-apps"
+        title: I18n.t("Работа в фоне", "Background activity")
+        icon: "play"
+        CatNote {
+            text: I18n.t("Выбранные приложения продолжают обновлять окно после сворачивания и не попадают в «Сон программ». Это увеличивает нагрузку на процессор и видеокарту.", "Selected apps keep updating their windows when minimized and are excluded from App Sleep. This increases CPU and GPU usage.")
+        }
+        CatNote {
+            present: WindowConfig.backgroundAppsProbed && !WindowConfig.backgroundAppsSupported
+            text: I18n.t("Для фонового обновления окон нужен новый angel-niri. Выбор сохранится; исключение из сна работает уже сейчас.", "Background window updates require a newer angel-niri. Your selection is saved; exclusion from App Sleep works now.")
+        }
+        CatNote {
+            present: !page.openApps.length && !WindowConfig.backgroundApps.length
+            dim: true
+            text: I18n.t("Открой приложение — оно появится здесь для выбора.", "Open an app to select it here.")
+        }
+        CatRepeat {
+            model: Array.from(new Set(WindowConfig.backgroundApps.concat(page.openApps.map(app => app.app_id)))).sort()
+            delegate: Component {
+                CatToggle {
+                    required property string modelData
+                    label: DesktopEntries.heuristicLookup(modelData) ? DesktopEntries.heuristicLookup(modelData).name : modelData
+                    hint: I18n.t("Работать в свёрнутом виде", "Keep running when minimized")
+                    checked: (Config.windows.backgroundApps || []).indexOf(modelData) >= 0
+                    onToggled: on => WindowConfig.setBackgroundApp(modelData, on)
                 }
             }
         }

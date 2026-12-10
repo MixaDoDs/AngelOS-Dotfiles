@@ -68,18 +68,9 @@ Scope {
                         AltTab.select((AltTab.index + 1) % AltTab.items.length);
                     else if (k === Qt.Key_Backtab || k === Qt.Key_Left || k === Qt.Key_Up)
                         AltTab.select((AltTab.index - 1 + AltTab.items.length) % AltTab.items.length);
-                    else if (k === Qt.Key_Delete && AltTab.current && AltTab.mode === "windows") {
-                        // close the highlighted window, stay in the switcher
-                        const id = AltTab.current.id;
-                        Niri.closeWindow(id);
-                        const rest = AltTab.items.filter(w => w.id !== id);
-                        if (!rest.length) {
-                            AltTab.cancel();
-                        } else {
-                            AltTab.items = rest;
-                            AltTab.index = Math.min(AltTab.index, rest.length - 1);
-                        }
-                    } else
+                    else if (k === Qt.Key_Delete && AltTab.current && AltTab.mode === "windows")
+                        AltTab.closeItem(AltTab.current.id);
+                    else
                         return;
                     e.accepted = true;
                 }
@@ -101,7 +92,8 @@ Scope {
             readonly property bool hellSkin: Angel.demon && Config.y2k.hellAltTab === "skin"
             readonly property int skinPad: 0
             // Golden Gate's ⌘Tab panel is Liquid Glass: niri blurs under its rounded slab
-            BackgroundEffect.blurRegion: Serp.on ? (Serp.blurOn && !win.hellOwn ? serpAtBlur : null) : AltTab.mode === "apps" && GoldenGate.on && GoldenGate.blurOn ? atBlur : null  // serp-skin
+            readonly property bool win10: Theme.desktop10 && AltTab.mode === "windows" && !hellOwn
+            BackgroundEffect.blurRegion: Serp.on ? (Serp.blurOn && !win.hellOwn ? serpAtBlur : null) : AltTab.mode === "apps" && GoldenGate.on && GoldenGate.blurOn ? atBlur : win.win10 && Theme.desktop10Glass ? win10Blur : null  // serp-skin
             // serp-skin: niri's blur under the skin's island, and the wallpaper for its liquid glass
             Region {
                 id: serpAtBlur
@@ -111,6 +103,10 @@ Scope {
             SerpBackdrop {
                 id: serpAtBack
                 origin: Qt.point(0, 0)
+            }
+            Region {
+                id: win10Blur
+                item: stage
             }
             Region {
                 id: atBlur
@@ -132,7 +128,7 @@ Scope {
                 implicitWidth: view.item ? view.item.implicitWidth : 0
                 implicitHeight: (view.item ? view.item.implicitHeight : 0) + win.skinPad
                 opacity: 0
-                scale: 0.94
+                scale: win.win10 ? 1 : 0.94   // Windows 10's switcher only fades in
                 Component.onCompleted: {
                     opacity = 1;
                     scale = 1;
@@ -157,7 +153,7 @@ Scope {
                     id: view
                     anchors.fill: parent
                     anchors.topMargin: win.skinPad
-                    sourceComponent: Serp.on && !win.hellOwn ? serpLook : AltTab.mode === "apps" ? mac : win.hellOwn ? hell : AltTab.style === "ngo" ? ngo : AltTab.style === "y2k" ? y2k : angelos  // serp-skin
+                    sourceComponent: Serp.on && !win.hellOwn ? serpLook : AltTab.mode === "apps" ? mac : win.hellOwn ? hell : win.win10 ? win10 : AltTab.style === "ngo" ? ngo : AltTab.style === "y2k" ? y2k : angelos  // serp-skin
                     layer.enabled: win.hellSkin
                     layer.effect: ShaderEffect {
                         property real keep: 0.35
@@ -208,6 +204,13 @@ Scope {
                     backdrop: serpAtBack
                 }
             }
+            // Desktop 10: Windows 10's thumbnails (the style chosen for the other skins stays)
+            Component {
+                id: win10
+                AltTabWin10 {
+                    host: win
+                }
+            }
             Component {
                 id: mac
                 AltTabMac {
@@ -215,6 +218,62 @@ Scope {
                 }
             }
 
+            RightClickGuard {}
+        }
+    }
+    // the stream's view of the switcher (angel-niri): covers over the pictures of apps hidden
+    // from the stream (Privacy). It is drawn only into screencasts, so the owner sees every
+    // picture and the viewers a card with the app's icon, as before. Mapped after the switcher,
+    // so it lies over it on the same layer.
+    LazyLoader {
+        active: AltTab.shown && AltTab.castCovers.length > 0 && Niri.nativeMinimize
+        PanelWindow {
+            screen: Shell.screenByName(AltTab.screenName) || Shell.focusedScreen
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            mask: Region {}
+            WlrLayershell.namespace: "angelos-alttab-cast"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            Component.onCompleted: Niri.action("SetCastOnlyLayer", {
+                "namespace": "angelos-alttab-cast",
+                "on": true
+            })
+            Component.onDestruction: AltTab.castReady = false
+            // a few frames for the covers to reach the screen before the pictures under them show
+            Timer {
+                running: true
+                interval: 80
+                onTriggered: AltTab.castReady = true
+            }
+            Repeater {
+                model: AltTab.castCovers
+                Rectangle {
+                    required property var modelData
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.w
+                    height: modelData.h
+                    color: "#1f1f1f"
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width, Math.round(parent.height * 16 / 9))
+                        height: parent.height
+                        color: Qt.alpha("#ffffff", 0.06)
+                        AppIcon {
+                            anchors.centerIn: parent
+                            appId: modelData.app
+                            size: 48
+                        }
+                    }
+                }
+            }
             RightClickGuard {}
         }
     }

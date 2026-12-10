@@ -142,7 +142,8 @@ Item {
         return same.find(x => x.is_focused) || same[0] || null;
     }
     readonly property var nws: nwin ? Niri.workspaceById(nwin.workspace_id) : null
-    readonly property bool located: !!(nwin && nwin.layout && nwin.layout.tile_pos_in_workspace_view && nws)
+    readonly property var nlay: Niri.layoutOf(nwin)
+    readonly property bool located: !!(nlay && nlay.tile_pos_in_workspace_view && nws)
     // the card's own corner inside the window (the frames around it), re-read when the layout moves
     property point inWindow: Qt.point(0, 0)
     function measure() {
@@ -152,7 +153,7 @@ Item {
     onWidthChanged: Qt.callLater(measure)
     onHeightChanged: Qt.callLater(measure)
     Component.onCompleted: Qt.callLater(measure)
-    readonly property point screenOrigin: located ? Qt.point(nwin.layout.tile_pos_in_workspace_view[0] + (nwin.layout.window_offset_in_tile ? nwin.layout.window_offset_in_tile[0] : 0) + inWindow.x, nwin.layout.tile_pos_in_workspace_view[1] + (nwin.layout.window_offset_in_tile ? nwin.layout.window_offset_in_tile[1] : 0) + inWindow.y) : Qt.point(0, 0)
+    readonly property point screenOrigin: located ? Qt.point(nlay.tile_pos_in_workspace_view[0] + (nlay.window_offset_in_tile ? nlay.window_offset_in_tile[0] : 0) + inWindow.x, nlay.tile_pos_in_workspace_view[1] + (nlay.window_offset_in_tile ? nlay.window_offset_in_tile[1] : 0) + inWindow.y) : Qt.point(0, 0)
     SerpBackdrop {
         id: glassBack
         active: Serp.glassOn && root.located

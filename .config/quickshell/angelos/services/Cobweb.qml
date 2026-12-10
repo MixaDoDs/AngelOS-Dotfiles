@@ -168,7 +168,7 @@ Singleton {
     property var _movedAt: ({})                     // id -> when niri last showed it in a new place
     // angelOS's own windows (Settings, the novel…) are the shell: no spider there
     function _apps() {
-        return Niri.windows.filter(w => w.app_id !== "org.quickshell");
+        return Niri.withLayouts(Niri.windows.filter(w => w.app_id !== "org.quickshell"));
     }
     property bool _hadWindows: false
     function _sync() {
@@ -312,7 +312,10 @@ Singleton {
         const s = Shell.screenByName(screen);
         if (!ws || !s)
             return true;
-        return Niri.windows.some(w => w.workspace_id === ws.id && w.is_focused && w.layout && w.layout.window_size && w.layout.window_size[0] >= s.width && w.layout.window_size[1] >= s.height);
+        return Niri.windows.some(w => {
+            const l = w.workspace_id === ws.id && w.is_focused ? Niri.layoutOf(w) : null;
+            return !!l && !!l.window_size && l.window_size[0] >= s.width && l.window_size[1] >= s.height;
+        });
     }
 
     // ---- the clock ----
@@ -861,6 +864,11 @@ Singleton {
     Connections {
         target: Niri
         function onWindowsChanged() {
+            if (root._loaded)
+                root._sync();
+        }
+        // a window moved or was resized (Niri keeps its windows list as it was then)
+        function onLayoutTickChanged() {
             if (root._loaded)
                 root._sync();
         }

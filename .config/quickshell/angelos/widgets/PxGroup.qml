@@ -63,6 +63,8 @@ Item {
         return null;
     }
     readonly property bool pixelLayout: !!page && page.pixelLayout === true
+    // Desktop 10's Settings: a group's caption as Windows 10's — plain words, a size up, no icon
+    readonly property bool d10: !!page && page.desktop10Settings === true
     readonly property int cardPadding: Theme.u * (pixelLayout ? 6 : 5)
     readonly property string openSub: page ? page.focusGroup : ""
     // a part of a page put together from groups shows only the groups it was given
@@ -89,13 +91,13 @@ Item {
 
     // ---- the angelOS look: one raised card, the caption inside ----
     PxBox {
-        visible: root.angel && !root.bare && root.outlined
+        visible: root.angel && !root.bare && root.outlined && root.page?.desktop10Settings !== true
         width: root.width
         height: root.height
         color: Theme.mix(Theme.toneOf(root.settingsSkin, "face"), Theme.toneOf(root.settingsSkin, "faceAlt"), 0.6)
     }
     Rectangle {
-        visible: root.angel && !root.outlined && head.visible
+        visible: root.angel && !root.outlined && head.visible && root.page?.desktop10Settings !== true
         x: col.x
         y: col.y - Theme.u
         width: col.width
@@ -244,7 +246,7 @@ Item {
         // the Golden Gate skin: no icon by a group's caption, as in System Settings
         PxIcon {
             id: headingIcon
-            visible: root.icon !== "" && !root.mac
+            visible: root.icon !== "" && !root.mac && !root.d10
             name: root.icon || "heart"
             anchors.verticalCenter: parent.verticalCenter
             pixel: root.classic || root.angel ? Math.max(1, Theme.u - 1) : Theme.u
@@ -257,10 +259,12 @@ Item {
             wrapMode: root.pixelLayout ? Text.Wrap : Text.NoWrap
             text: root.title
             kind: root.classic || root.fluent ? "body" : "title"
-            font.capitalization: root.angel ? Font.AllUppercase : Font.MixedCase
-            font.letterSpacing: root.angel ? Theme.u / 2 : 0
-            color: root.p5 ? Theme.p5AccentInk : root.angel ? Theme.accent2 : root.settingsSkin === "stream" ? Theme.streamText : root.settingsSkin === "windose" ? Theme.windoseInk : Theme.toneOf(root.settingsSkin, "textDim")
-            font.bold: true
+            font.pixelSize: root.d10 ? 20 : script ? Theme.scriptPx(Math.max(basePx, Theme.sizeTiny + 2)) : p5Body ? Theme.p5BodyPx(basePx) : basePx
+            font.capitalization: root.angel && !root.d10 ? Font.AllUppercase : Font.MixedCase
+            font.letterSpacing: root.angel && !root.d10 ? Theme.u / 2 : 0
+            color: root.d10 ? Theme.text : root.p5 ? Theme.p5AccentInk : root.angel ? Theme.accent2 : root.settingsSkin === "stream" ? Theme.streamText : root.settingsSkin === "windose" ? Theme.windoseInk : Theme.toneOf(root.settingsSkin, "textDim")
+            font.bold: !root.d10
+            font.weight: root.d10 ? Font.DemiBold : Font.Bold
             anchors.verticalCenter: parent.verticalCenter
         }
         // a group new since you last looked (services/SettingsNews)

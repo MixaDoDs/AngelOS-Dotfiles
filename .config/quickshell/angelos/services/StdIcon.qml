@@ -15,7 +15,7 @@ Singleton {
     // a name → an image source
     function url(name, fallback) {
         const n = String(name || "");
-        const t = n ? Quickshell.iconPath(n, true) || Quickshell.iconPath(n.toLowerCase(), true) : "";
+        const t = n ? Theme.iconPath(n, true) || Theme.iconPath(n.toLowerCase(), true) : "";
         return t || pixel(n) || (fallback ? url(fallback) : "");
     }
     // ours alone, in the theme's colours ("" : nothing fits the name)

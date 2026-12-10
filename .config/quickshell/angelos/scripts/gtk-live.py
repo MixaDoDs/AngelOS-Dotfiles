@@ -202,6 +202,26 @@ def assets(folder, pal):
         write(folder / ASSETS / "close-hover.svg", glyph(ICONS["close"], "#ffffff", danger))
     for name, path in MAC_GLYPHS.items():
         write(folder / ASSETS / ("mac-" + name + ".svg"), mac_glyph(path))
+    # Desktop 10: Windows' caption glyphs, in the title's colour and dimmed for an inactive window
+    title, dim = pal.get("d10TitleText", "#ffffff"), pal.get("d10TitleTextInactive", "#9a9a9a")
+    for name, path in WIN_GLYPHS.items():
+        write(folder / ASSETS / ("win-" + name + ".svg"), win_glyph(path, title))
+        write(folder / ASSETS / ("win-" + name + "-dim.svg"), win_glyph(path, dim))
+    write(folder / ASSETS / "win-close-hover.svg", win_glyph(WIN_GLYPHS["close"], "#ffffff"))
+
+
+# Windows' caption glyphs (Segoe's ChromeClose, ChromeMaximize, ChromeMinimize): ten pixels,
+# one pixel thin
+WIN_GLYPHS = {
+    "close": "M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5",
+    "maximize": "M0.5 0.5H9.5V9.5H0.5Z",
+    "minimize": "M0 5.5H10",
+}
+
+
+def win_glyph(path, ink):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10">'
+            '<path d="%s" fill="none" stroke="%s" stroke-width="1"/></svg>\n' % (path, ink))
 
 
 def gsettings(schema, key, value=None):
@@ -308,11 +328,13 @@ def live(pal):
     base_dir = next((d / base for d in (HOME / ".local/share/themes", HOME / ".themes", Path("/usr/share/themes")) if (d / base / "gtk-3.0/gtk.css").exists()), None)
     current = gsettings("org.gnome.desktop.interface", "gtk-theme")
     mac = pal.get("skin") == "goldengate"
-    on = bool(pal.get("decorGtk")) or mac
-    decor3_tpl = SHELL / ("templates/gtk3-decor-mac.css" if mac else "templates/gtk3-decor.css")
-    decor4_tpl = SHELL / ("templates/gtk4-decor-mac.css" if mac else "templates/gtk4-decor.css")
+    d10 = pal.get("skin") == "desktop10"
+    on = bool(pal.get("decorGtk")) or mac or d10
+    tail = "-mac" if mac else "-desktop10" if d10 else ""
+    decor3_tpl = SHELL / ("templates/gtk3-decor%s.css" % tail)
+    decor4_tpl = SHELL / ("templates/gtk4-decor%s.css" % tail)
     # Settings → Windows → «Window buttons» → Keys: their CSS after the decorations
-    keys_css = "" if mac or not pal.get("decorKeys") else "\n" + (SHELL / "templates/gtk-decor-keys.css").read_text()
+    keys_css = "" if mac or d10 or not pal.get("decorKeys") else "\n" + (SHELL / "templates/gtk-decor-keys.css").read_text()
     # the palette CSS's frames, next to it, in the apps' colours (hell's while the demon rules)
     apps = dict(pal, **(pal.get("apps") or {}))
     step("frames gtk-3.0", frames, GTK3, apps)
@@ -382,6 +404,9 @@ def button_layout(pal, mac):
     left = cur_layout.split(":")[0] if ":" in cur_layout else "icon"
     if mac:
         want = "close,minimize,maximize:"
+    elif pal.get("skin") == "desktop10":
+        # Settings → Personalization → Colors → «Window buttons»: on the right as Windows, or left
+        want = "close,minimize,maximize:icon" if pal.get("d10ButtonsSide") == "left" else "icon:minimize,maximize,close"
     else:
         # the Mac's lights on the leading side go back to the app icon there
         if "close" in left.split(","):

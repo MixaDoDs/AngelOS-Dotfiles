@@ -19,11 +19,17 @@ Singleton {
     // the skin is chosen (also while the first-run wizard holds the desktop)
     readonly property bool chosen: Config.ready && Config.settingsUi.skin === "goldengate"
     readonly property bool on: chosen
+    readonly property var skins: ["classic", "win10", "windose", "stream", "goldengate", "serp", "desktop10"]
     property var morphHandler: null  // the skin-morph plugin animates Classic <-> Golden Gate
     function setSkin(s) {
+        if (!skins.includes(s))
+            return I18n.t("Неизвестный скин", "Unknown skin") + " " + s;
+        if (KeyProfile.live && (s === "desktop10" || Config.settingsUi.skin === "desktop10" || KeyProfile.pendingSkin))
+            return KeyProfile.selectSkin(s);
         if (morphHandler && morphHandler.morph(s))
-            return;
+            return "ok";
         Config.settingsUi.skin = s;
+        return "ok";
     }
     readonly property bool hell: on && Angel.demon
     readonly property bool dark: hell || (Serp.on ? Serp.base.hslLightness < 0.5 : Theme.dark)  // serp-skin

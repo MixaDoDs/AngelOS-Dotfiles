@@ -491,7 +491,7 @@ Item {
                     height: width
                     sourceSize: Qt.size(width * 2, height * 2)
                     smooth: true
-                    source: row.modelData.app && row.modelData.app.icon ? (String(row.modelData.app.icon).startsWith("/") ? "file://" + row.modelData.app.icon : Quickshell.iconPath(row.modelData.app.icon, true)) : ""
+                    source: row.modelData.app && row.modelData.app.icon ? (String(row.modelData.app.icon).startsWith("/") ? "file://" + row.modelData.app.icon : Theme.iconPath(row.modelData.app.icon, true)) : ""
                 }
                 FileThumb {
                     id: fileThumb
@@ -649,7 +649,7 @@ Item {
                     height: width
                     sourceSize: Qt.size(width * 2, height * 2)
                     smooth: true
-                    source: cell.modelData.app && cell.modelData.app.icon ? (String(cell.modelData.app.icon).startsWith("/") ? "file://" + cell.modelData.app.icon : Quickshell.iconPath(cell.modelData.app.icon, true)) : ""
+                    source: cell.modelData.app && cell.modelData.app.icon ? (String(cell.modelData.app.icon).startsWith("/") ? "file://" + cell.modelData.app.icon : Theme.iconPath(cell.modelData.app.icon, true)) : ""
                 }
                 MacText {
                     anchors.horizontalCenter: parent.horizontalCenter

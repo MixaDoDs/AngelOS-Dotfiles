@@ -92,7 +92,7 @@ Singleton {
     // ---- the windows: where they are on their screen ----
     // a floating window of a listed app on the desktop in front, in its screen's logical px
     function rectOf(w) {
-        const l = w ? w.layout : null;
+        const l = Niri.layoutOf(w);
         if (!w || !w.is_floating || w.is_minimized || !l || !l.tile_pos_in_workspace_view || !l.window_size)
             return null;
         const ws = Niri.workspaceById(w.workspace_id);

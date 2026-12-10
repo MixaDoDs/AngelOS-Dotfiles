@@ -14,15 +14,16 @@ Singleton {
 
     property string status: "off"      // off | starting | ready | noperm | noevdev | error
     // a dev instance next to the live one would open a second menu on every tap
-    readonly property bool wanted: Config.ready && (Config.bar.metaTap || Config.bar.keySheetHold) && (!Shell.dev || Quickshell.env("ANGELOS_DEV_TAP") === "1")
+    readonly property bool wanted: Config.ready && (Theme.desktop10 || Config.bar.metaTap || Config.bar.keySheetHold) && (!Shell.dev || Quickshell.env("ANGELOS_DEV_TAP") === "1")
 
     function coversOutput(w) {
         const s = Shell.screenByName(Niri.focusedOutput);
-        const size = w && w.layout ? w.layout.window_size : null;
+        const l = Niri.layoutOf(w);
+        const size = l ? l.window_size : null;
         return !!s && !!size && size[0] >= s.width && size[1] >= s.height;
     }
     function tap() {
-        if (!Config.bar.metaTap)
+        if (!Theme.desktop10 && !Config.bar.metaTap)
             return;
         if (Shell.locked || Shell.sessionOpen || Shell.clipboardOpen || Idle.active)
             return;
@@ -30,9 +31,15 @@ Singleton {
             Shell.launcherOpen = false;
             return;
         }
+        // Desktop 10's search (typed into from Start, or its own): the key closes it, as it
+        // closes Start — not Start again
+        if (Shell.searchScreen !== "") {
+            Shell.closeSearch();
+            return;
+        }
         if (Shell.startScreen === "" && !Config.bar.metaTapFullscreen && coversOutput(Niri.focusedWindow))
             return;   // games and fullscreen video keep the keyboard
-        Shell.toggleStart("");
+        Shell.toggleStart(Theme.desktop10 ? Niri.focusedOutput : "");
     }
 
     Process {

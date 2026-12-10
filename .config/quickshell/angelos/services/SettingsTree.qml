@@ -17,6 +17,7 @@ Singleton {
     // the Golden Gate skin has a tree of its own (tree.json "mac"): its look-and-feel pages and the
     // system pages without the pixel skins' groups; the pixel tree is not shown meanwhile
     readonly property bool mac: GoldenGate.on && !!data.mac
+    readonly property bool desktop10: Theme.desktop10 && !(Angel.demon && HellLook.settingsPick !== "")
     readonly property var tree: mac ? data.mac : data
     FileView {
         id: file
@@ -63,6 +64,12 @@ Singleton {
     function label(o) {
         if (!o)
             return "";
+        if (desktop10 && o.id === "wallpaper")
+            return I18n.t("Фон", "Background");
+        if (desktop10 && o.id === "theme")
+            return I18n.t("Оформление", "Appearance");
+        if (desktop10 && o.id === "windows" && o.ru === "Окна")
+            return I18n.t("Многозадачность", "Multitasking");
         if (Angel.demon && o.ruHell)
             return I18n.t(o.ruHell, o.enHell || o.en);
         return I18n.t(o.ru, o.en);
@@ -101,28 +108,37 @@ Singleton {
                 "blocks": acc.blocks || [],
                 "category": ""
             };
-        for (const c of tree.categories || [])
-            for (const p of c.pages || [])
+        for (const c of tree.categories || []) {
+            for (const p of c.pages || []) {
+                const background = desktop10 && p.id === "wallpaper" && !Wallpapers.hellOn;
+                const top = background ? ["wallpaper/background"]
+                    : desktop10 && p.id === "theme" ? ["appearance/desktop10", "appearance/desktop10-colors", "appearance/skin"]
+                    // Windows 10's Taskbar and Start pages (catalog/Bar.qml, the "d10-" groups)
+                    : desktop10 && p.id === "taskbar" ? ["bar/style", "bar/d10-taskbar", "bar/contents", "bar/d10-tray", "bar/d10-system"]
+                    : desktop10 && p.id === "start" ? ["bar/d10-start", "bar/d10-start-folders", "bar/start-button", "bar/start-avatar-fine"] : p.blocks || [];
+                const more = background || (desktop10 && (p.id === "taskbar" || p.id === "start")) ? [] : p.more || [];
                 m[p.id] = {
                     "id": p.id,
                     "label": label(p),
                     "icon": p.icon || c.icon,
-                    "hint": hint(p),
+                    "hint": background ? I18n.t("Картинка с диска, подгонка, фон монитора и рабочего стола", "Picture from disk, fit, monitor and workspace background") : hint(p),
                     // every group of the page; "top" shows at once, "more" folded under «Ещё…»
-                    "blocks": (p.blocks || []).concat(p.more || []),
-                    "top": p.blocks || [],
-                    "more": p.more || [],
+                    "blocks": top.concat(more),
+                    "top": top,
+                    "more": more,
                     // pages next door ("lens", "game:y2k/hell" — a page, and a group on it)
                     "links": p.links || [],
                     // a live preview over the page: {scene (widgets/previews), key: "section.key" its variant}
-                    "preview": p.preview || null,
+                    "preview": background ? null : p.preview || null,
                     "open": p.open || [],
-                    "category": c.id,
+                    "category": desktop10 && p.id === "windows" ? "system" : c.id,
                     "owner": !!p.owner,
                     "developer": !!p.developer,
                     "game": !!p.game,
                     "needs": p.needs || ""
                 };
+            }
+        }
         for (const p of pluginPages) {
             const after = ((tree.plugins || {}).after || {})[p.plugin] || p.near;
             m[p.id] = Object.assign({}, p, {
@@ -140,6 +156,10 @@ Singleton {
         const everyId = (tree.categories || []).reduce((a, c) => a.concat((c.pages || []).filter(p => root.shown(p)).map(p => p.id)), []);
         for (const c of tree.categories || []) {
             let ids = (c.pages || []).filter(p => root.shown(p)).map(p => p.id);
+            if (desktop10 && c.id === "system" && everyId.includes("windows"))
+                ids.splice(2, 0, "windows");
+            if (desktop10 && c.id === "windows")
+                ids = ids.filter(id => id !== "windows");
             for (const p of pluginPages) {
                 const a = after[p.plugin] || p.near;
                 if (a && ids.includes(a))

@@ -239,7 +239,7 @@ def read_apps():
 
 SA_BEGIN = "// >>> angelOS stream angel (Настройки → Y2K → Ангел на стриме)"
 SA_END = "// <<< angelOS stream angel"
-STREAM_VIEW = "qs -c angelos ipc call angelos streamer view"
+STREAM_VIEW = "angelos ipc call angelos streamer view"
 
 
 def read_stream_angel(text=None):

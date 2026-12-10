@@ -47,6 +47,22 @@ Singleton {
     // windows on a hidden workspace (isHidden above) instead
     property bool nativeMinimize: false
     property bool minimizeProbed: false     // asked once at start: stock niri answers Err to the action
+    property bool desktop10Supported: false
+    property bool desktop10Probed: false
+    function _probeDesktop10() {
+        // An unknown action is refused. A known action with a missing window is a no-op.
+        request({
+            "Action": {
+                "StackingArrow": {
+                    "direction": "down",
+                    "id": 9007199254740991
+                }
+            }
+        }, (ok, err) => {
+            desktop10Supported = !err;
+            desktop10Probed = true;
+        }, true);
+    }
     function _probeMinimize() {
         // a window id no session reaches: angel-niri knows the action and does nothing
         request({
@@ -102,6 +118,7 @@ Singleton {
         return out;
     }
     Component.onCompleted: if (available) {
+        _probeDesktop10();
         _probeMinimize();
         _probeOpacity();
         request({
@@ -113,6 +130,11 @@ Singleton {
         }, (ok, err) => deskZero = !err, true);
     }
     property int focusedWindowId: -1
+    // the window that lost the focus to nothing, and when: Desktop 10's taskbar takes the keyboard
+    // on a click (OnDemand), so a press on the active window's button reaches Tasks with the focus
+    // already gone; Tasks still counts it as the active one for a moment
+    property int focusLostId: -1
+    property real focusLostAt: 0
     // A title alone changes many times a second (a terminal's spinner, a player's track):
     // it is patched into its window in place and announced by this tick only, so the
     // taskbar, Alt+Tab and the title bars re-read one string instead of rebuilding
@@ -121,6 +143,31 @@ Singleton {
     function titleOf(w) {
         titleTick;
         return w ? w.title || "" : "";
+    }
+    // Where each window is and how big (window id -> niri's layout). A drag reports the dragged
+    // window's place on every pass of niri's loop, a resize as often: kept here and announced by
+    // layoutTick alone, never by a new `windows` — rebuilding that list re-ran ~120 bindings each
+    // time, and niri dropped the event stream for reading too slowly. A window's own `layout` is
+    // the one it had when the list was last rebuilt (its column order is always current there):
+    // read where it is now through layoutOf(w), or a whole list through withLayouts(list) — both
+    // follow layoutTick in bindings.
+    property var _layouts: ({})
+    property int layoutTick: 0
+    function layoutOf(w) {
+        layoutTick;
+        return w ? _layouts[w.id] || w.layout || null : null;
+    }
+    function withLayouts(list) {
+        layoutTick;
+        return list.map(w => {
+            const l = _layouts[w.id];
+            return l && l !== w.layout ? Object.assign({}, w, {
+                "layout": l
+            }) : w;
+        });
+    }
+    function _bumpLayouts() {
+        layoutTick++;
     }
     property var keyboardLayouts: []
     property int currentLayout: 0
@@ -383,12 +430,13 @@ Singleton {
         onTriggered: events.connected = true
     }
 
+    // (the layout is _layouts' business: compared by the caller)
     function _sameBesidesTitle(a, b) {
         const ka = Object.keys(a), kb = Object.keys(b);
         if (ka.length !== kb.length)
             return false;
         for (const k of kb)
-            if (k !== "title" && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+            if (k !== "title" && k !== "layout" && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
                 return false;
         return true;
     }
@@ -402,7 +450,7 @@ Singleton {
     function _sameTaskWindow(a, b) {
         return a.app_id === b.app_id && a.workspace_id === b.workspace_id && a.is_focused === b.is_focused
             && a.is_urgent === b.is_urgent && a.is_shaded === b.is_shaded && a.is_minimized === b.is_minimized
-            && a.left_output === b.left_output && _sameTaskPosition(a.layout, b.layout);
+            && a.left_output === b.left_output && a.left_workspace === b.left_workspace && _sameTaskPosition(a.layout, b.layout);
     }
 
     function _publishWindows(list, tasksChanged = true) {
@@ -432,7 +480,8 @@ Singleton {
         if (w.is_minimized) {
             const left = old && (old.left_output || (workspaceById(old.workspace_id) || {}).output);
             return left ? Object.assign({}, w, {
-                "left_output": left
+                "left_output": left,
+                "left_workspace": old.left_workspace ?? old.workspace_id
             }) : w;
         }
         if (w.workspace_id === null || w.workspace_id === undefined) {
@@ -509,6 +558,12 @@ Singleton {
                 const plate = d.windows.find(w => root._isPlate(w));
                 plateWindowId = plate ? plate.id : -1;
                 plateWindowWs = plate ? plate.workspace_id : -1;
+                const lay = {};
+                for (const w of d.windows)
+                    if (w.layout)
+                        lay[w.id] = w.layout;
+                _layouts = lay;
+                Qt.callLater(root._bumpLayouts);
             }
             _publishWindows(d.windows.filter(w => !root._isCast(w) && !root._isPlate(w)).map(w => _keepWorkspace(w, windows.find(o => o.id === w.id))));
             {
@@ -531,7 +586,13 @@ Singleton {
             {
                 const old = windows.find(w => w.id === d.window.id);
                 const next = _keepWorkspace(d.window, old);
-                if (old && _sameBesidesTitle(old, next)) {
+                const was = _layouts[d.window.id] || (old ? old.layout : null);
+                if (next.layout) {
+                    _layouts[d.window.id] = next.layout;
+                    if (JSON.stringify(was) !== JSON.stringify(next.layout))
+                        Qt.callLater(root._bumpLayouts);
+                }
+                if (old && _sameBesidesTitle(old, next) && _sameTaskPosition(was, next.layout)) {
                     _updateWindowTitle(old, next.title);
                     break;
                 }
@@ -585,6 +646,7 @@ Singleton {
                 plateWindowId = -1;
                 plateWindowWs = -1;
             }
+            delete _layouts[d.id];
             _publishWindows(windows.filter(w => w.id !== d.id));
             if (ready)
                 windowClosed(d.id);
@@ -592,6 +654,10 @@ Singleton {
                 focusedWindowId = -1;
             break;
         case "WindowFocusChanged":
+            if (d.id === null && focusedWindowId !== -1) {
+                focusLostId = focusedWindowId;
+                focusLostAt = Date.now();
+            }
             focusedWindowId = d.id === null ? -1 : d.id;
             _publishWindows(windows.map(w => w.is_focused === (w.id === d.id) ? w : Object.assign({}, w, {
                     "is_focused": w.id === d.id
@@ -609,19 +675,23 @@ Singleton {
             break;
         case "WindowLayoutsChanged":
             {
-                const map = {};
-                for (const [id, layout] of d.changes)
-                    map[id] = layout;
-                let tasksChanged = false;
-                const list = windows.map(w => {
-                    const layout = map[w.id];
-                    if (!layout)
-                        return w;
-                    if (!_sameTaskPosition(w.layout, layout))
-                        tasksChanged = true;
-                    return Object.assign({}, w, { "layout": layout });
-                });
-                _publishWindows(list, tasksChanged);
+                // a place or a size: _layouts only. A column order (pos_in_scrolling_layout):
+                // the lists too — the taskbar and Alt+Tab sort by it
+                let order = false;
+                for (const [id, layout] of d.changes) {
+                    const w = windows.find(x => x.id === id);
+                    if (w && !_sameTaskPosition(_layouts[id] || w.layout, layout))
+                        order = true;
+                    _layouts[id] = layout;
+                }
+                if (order)
+                    _publishWindows(windows.map(w => {
+                        const l = _layouts[w.id];
+                        return l && l !== w.layout ? Object.assign({}, w, {
+                            "layout": l
+                        }) : w;
+                    }));
+                Qt.callLater(root._bumpLayouts);
                 break;
             }
         case "KeyboardLayoutsChanged":

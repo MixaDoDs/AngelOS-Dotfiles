@@ -146,6 +146,13 @@ CatPage {
         title: I18n.t("Пиксельные темы", "Pixel themes")
         icon: "cursor"
         present: !(Angel.demon && !!Config.cursor.hell)
+        CatToggle {
+            present: Theme.desktop10 && !GoldenGate.on && !Serp.on
+            label: I18n.t("Курсор Windows", "Windows cursor")
+            hint: Config.desktop10Appearance.windowsCursor && !Cursors.d10Installed ? I18n.t("скачивается…", "downloading…") : I18n.t("в «Рабочем столе 10» стрелка и руки как в Windows 10/11; выключи — вернётся выбранный здесь курсор", "Windows 10/11's arrow and hands in Desktop 10; off, the cursor picked here comes back")
+            checked: Config.desktop10Appearance.windowsCursor
+            onToggled: v => Config.desktop10Appearance.windowsCursor = v
+        }
         CatCustom {
             wide: true
             CatBox {

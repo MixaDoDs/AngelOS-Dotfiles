@@ -11,7 +11,6 @@ Without it — or a shell too old to answer — scripts/dotfiles-update.sh runs 
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -25,10 +24,6 @@ def t(ru, en):
     return ru if RU else en
 
 
-def qs():
-    return shutil.which("qs") or os.path.expanduser("~/.local/bin/qs")
-
-
 # how long the shell may not answer during an update before it counts as gone
 SILENT_LIMIT = 45
 
@@ -36,7 +31,7 @@ SILENT_LIMIT = 45
 def ipc(arg, timeout=5):
     """the shell's answer to `updates <arg>`, or None when no shell answers it"""
     try:
-        r = subprocess.run([qs(), "-c", "angelos", "ipc", "call", "angelos", "updates", arg],
+        r = subprocess.run([os.path.join(SHELL_DIR, "bin/angelos"), "ipc", "call", "angelos", "updates", arg],
                            capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         return None

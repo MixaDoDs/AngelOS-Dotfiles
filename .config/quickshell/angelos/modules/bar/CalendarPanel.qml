@@ -10,16 +10,18 @@ import qs.widgets
 BarPopup {
     id: root
 
-    title: I18n.exe(I18n.t("календарь", "calendar"))
+    title: Theme.desktop10 ? I18n.t("Календарь", "Calendar") : I18n.exe(I18n.t("календарь", "calendar"))
     panelId: "calendar"                  // `angelos panel calendar`, a gesture (services/Gestures)
     icon: "calendar"
     contentWidth: Theme.u * 170
-    contentHeight: Theme.u * 250
+    flatChrome: Theme.desktop10
+    contentHeight: Theme.desktop10 ? grid.y + grid.height : Theme.u * 250
 
     property date month: new Date()
     onVisibleChanged: if (visible) {
         month = new Date();
-        Notifs.markRead();
+        if (!Theme.desktop10)
+            Notifs.markRead();
     }
 
     readonly property var days: {
@@ -43,6 +45,8 @@ BarPopup {
             PxButton {
                 compact: true
                 icon: "arrowLeft"
+                flatChrome: Theme.desktop10
+                Accessible.name: I18n.t("Предыдущий месяц", "Previous month")
                 onClicked: root.month = new Date(root.month.getFullYear(), root.month.getMonth() - 1, 1)
             }
             PxText {
@@ -54,12 +58,15 @@ BarPopup {
             PxButton {
                 compact: true
                 icon: "arrowRight"
+                flatChrome: Theme.desktop10
+                Accessible.name: I18n.t("Следующий месяц", "Next month")
                 onClicked: root.month = new Date(root.month.getFullYear(), root.month.getMonth() + 1, 1)
             }
         }
 
         Grid {
             id: grid
+            height: implicitHeight
             columns: 7
             width: parent.width
             readonly property int cell: Math.floor(width / 7)
@@ -82,8 +89,14 @@ BarPopup {
                     readonly property bool today: modelData === now.getDate() && root.month.getMonth() === now.getMonth() && root.month.getFullYear() === now.getFullYear()
                     width: grid.cell
                     height: Theme.u * 11
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        visible: day.today && Theme.desktop10
+                        color: Theme.accent
+                    }
                     PxIcon {
-                        visible: day.today
+                        visible: day.today && !Theme.desktop10
                         anchors.centerIn: parent
                         name: "heart"
                         pixel: Theme.u + 1
@@ -92,7 +105,7 @@ BarPopup {
                         anchors.centerIn: parent
                         visible: day.modelData > 0
                         text: day.modelData
-                        color: day.today ? "#ffffff" : Theme.text
+                        color: day.today ? (Theme.desktop10 ? Theme.inkOn(Theme.accent) : "#ffffff") : Theme.text
                         font.bold: day.today
                     }
                 }
@@ -100,6 +113,7 @@ BarPopup {
         }
 
         Row {
+            visible: !Theme.desktop10
             width: parent.width
             spacing: Theme.u * 3
             PxText {
@@ -122,6 +136,7 @@ BarPopup {
         }
 
         PxBox {
+            visible: !Theme.desktop10
             width: parent.width
             height: parent.height - y
             sunken: true

@@ -71,6 +71,8 @@ Singleton {
     // niri-mac.kdl), the GTK and Qt Mac looks (gtk-live.py, qt-theme.py) and the system font,
     // icons and GTK 3 module (goldengate.py); the mac* colours are macOS 27's
     function macPalette() {
+        if (Theme.desktop10)
+            return desktop10Palette();
         if (!GoldenGate.on || Angel.demon)
             return {
                 "skin": ""
@@ -106,6 +108,71 @@ Singleton {
             // angel-niri draws Mac title bars for the windows that let it (stacking, WindowConfig)
             "macCsd": Niri.nativeMinimize ? "true" : "false"
         };
+    }
+
+    // the Desktop 10 skin: templates.json "variants" pick niri-desktop10.kdl (Windows 10's square
+    // windows with a one-pixel frame: the accent on the active one when «Title bars and window
+    // borders» is on, Windows' greys otherwise)
+    // Windows' title bars (angel-niri's, GTK's header bars, the browsers' frame): the accent on
+    // the active window with «Title bars and window borders» on, else white by day and dark at
+    // night, as Windows 10 and 11 draw them; an inactive one the theme's, its text dimmed. The
+    // apps' controls in Windows 10's greys (templates/gtk*-desktop10.css)
+    function desktop10Palette() {
+        const d = Theme.dark;
+        const h = c => Theme.hex(c);
+        const accented = Config.desktop10Appearance.accentBorders;
+        const title = accented ? h(Theme.accent) : d ? "#202020" : "#ffffff";
+        const titleText = accented ? h(Theme.inkOn(Theme.accent)) : d ? "#ffffff" : "#000000";
+        return {
+            "skin": "desktop10",
+            "d10Accent": h(Theme.accent),
+            "d10Border": accented ? h(Theme.accent) : d ? "#5a5a5a" : "#8a8a8a",
+            "d10BorderInactive": d ? "#3c3c3c" : "#aaaaaa",
+            "d10Title": title,
+            "d10TitleText": titleText,
+            "d10TitleInactive": d ? "#2b2b2b" : "#ffffff",
+            "d10TitleTextInactive": d ? "#9a9a9a" : "#999999",
+            "d10Button": d ? "#333333" : "#cccccc",
+            "d10Outline": d ? "#858585" : "#7a7a7a",
+            "d10Pressed": d ? "#666666" : "#999999",
+            "d10Field": d ? "#1f1f1f" : "#ffffff",
+            "d10FieldLine": d ? "#808080" : "#7a7a7a",
+            "d10Menu": d ? "#2b2b2b" : "#f2f2f2",
+            "d10MenuHover": d ? "#414141" : "#dadada",
+            "d10Line": d ? "#3f3f3f" : "#cccccc",
+            "d10Handle": d ? "#4d4d4d" : "#c2c2c2",
+            "d10HandleHover": d ? "#7a7a7a" : "#a6a6a6",
+            // the browsers' frame is the title bar on Windows
+            "browserBar": title,
+            "browserBarText": titleText,
+            "decorHeader": title,
+            "decorText": titleText,
+            "decorButtons": "minimize,maximize,close",
+            "d10ButtonsSide": Config.desktop10Appearance.buttonsSide === "left" ? "left" : "right",
+            // the windows' corners (templates/niri-desktop10.kdl): square as Windows 10, or rounded
+            "d10Radius": String(Math.max(0, Math.min(12, Config.desktop10Appearance.corners | 0))),
+            // Personalization → Window animation: maximizing (with moving and snapping, which
+            // goes along), and the flight into the taskbar and back — only to a niri that knows
+            // window-minimize (a config it can't read it would refuse whole)
+            "d10MaxAnim": anim(Config.desktop10Appearance.maximizeAnim, 250),
+            "d10MinimizeAnim": minimizeAnimKnown ? "window-minimize {\n        " + anim(Config.desktop10Appearance.restoreAnim, 260) + "\n    }" : "// window-minimize: this niri does not know it yet (angel-niri after 10.12)"
+        };
+    }
+    // {ms, curve} as niri's animation lines
+    function anim(a, ms) {
+        const c = a && a.curve && a.curve.length === 4 ? a.curve.map(v => Number(v)) : [0.1, 0.9, 0.2, 1];
+        const x = v => Math.max(0, Math.min(1, v)).toFixed(3);
+        const y = v => Math.max(-2, Math.min(3, v)).toFixed(3);
+        const d = Math.max(50, Math.min(2000, Math.round(a && a.ms > 0 ? a.ms : ms)));
+        return "duration-ms " + d + "\n        curve \"cubic-bezier\" " + [x(c[0]), y(c[1]), x(c[2]), y(c[3])].join(" ");
+    }
+    // whether the running niri reads `window-minimize` (angel-niri 10.12): its own binary asked to
+    // validate a config with one, once
+    property bool minimizeAnimKnown: false
+    Process {
+        running: true
+        command: ["sh", "-c", 'f="$(mktemp)" || exit 1; printf "animations {\\n    window-minimize {\\n        duration-ms 200\\n    }\\n}\\n" >"$f"; exe="/proc/$(pgrep -xo niri)/exe"; "$exe" validate -c "$f" >/dev/null 2>&1; r=$?; rm -f "$f"; exit $r']
+        onExited: code => root.minimizeAnimKnown = code === 0
     }
 
     // Settings → Windows → Floating windows: every new window floats (templates/niri.kdl);
@@ -173,7 +240,7 @@ Singleton {
                 "termRealm": "heaven",
                 "term": ({}),
                 "hellLines": [],
-                "kittyExtra": "# heaven: kitty's own defaults\ncursor_trail 0\ncursor_blink_interval -1\nbackground_image none\nbackground_tint 0.0"
+                "kittyExtra": (Theme.desktop10 ? "font_family " + Theme.fontMono + "\nfont_size 14\n" : "") + "# heaven: kitty's own defaults\ncursor_trail 0\ncursor_blink_interval -1\nbackground_image none\nbackground_tint 0.0"
             };
         return {
             "termRealm": "hell",
@@ -366,8 +433,33 @@ Singleton {
         // what changed while it ran goes next: the last state is the one on disk
         onExited: {
             root.rendered = root._running;
+            if (root.live)
+                iconLater.restart();
             if (root._force || root.signature !== root.rendered)
                 Qt.callLater(() => root.sync(root._force));
+        }
+    }
+
+    // a render may have switched the icon theme (Desktop 10 ⇄ the others, Golden Gate): once
+    // GTK in this process has it too, the shell's icons go new (Theme.iconRev)
+    property string _iconTheme: ""
+    Timer {
+        id: iconLater
+        interval: 800
+        onTriggered: iconCheck.running = true
+    }
+    Process {
+        id: iconCheck
+        command: ["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim();
+                if (!t)
+                    return;
+                if (root._iconTheme && t !== root._iconTheme)
+                    Theme.iconRev++;
+                root._iconTheme = t;
+            }
         }
     }
 

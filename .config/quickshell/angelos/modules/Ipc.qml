@@ -92,7 +92,15 @@ IpcHandler {
     function startText(text: string): void {
         if (Shell.setupLocked)
             return;
-        if (Config.bar.startStyle === "classic" || !Config.bar.startStyle) {
+        if (Theme.desktop10) {
+            // Win+S again closes it, as on Windows
+            if (text === "")
+                Shell.toggleSearch(Niri.focusedOutput);
+            else
+                Shell.openSearch(Niri.focusedOutput, text);
+            return;
+        }
+        if (StartPrefs.current === "classic") {
             launcherText(text);
             return;
         }
@@ -897,15 +905,13 @@ IpcHandler {
     }
     // what Settings wear: `angelos settingsSkin windose` (no argument: which one)
     function settingsSkin(skin: string): string {
-        const skins = ["classic", "win10", "windose", "stream", "goldengate", "serp"];  // serp-skin
         const s = String(skin || "").trim().toLowerCase();
         if (s === "")
-            return Config.settingsUi.skin + "  (" + skins.join(" | ") + ")";
-        if (!skins.includes(s))
-            return "unknown skin " + s + ": " + skins.join(" | ");
-        GoldenGate.setSkin(s);
-        Config.settingsUi.skinChosen = true;
-        return "ok";
+            return Config.settingsUi.skin + "  (" + GoldenGate.skins.join(" | ") + ")";
+        const result = GoldenGate.setSkin(s);
+        if (result === "ok")
+            Config.settingsUi.skinChosen = true;
+        return result;
     }
     // the Golden Gate menu bar from the keyboard (macOS: Control-F2): the menu `index` of the
     // focused screen's bar opens with its first item selected (0 = angelOS's, 1 = the app's,
@@ -960,8 +966,24 @@ IpcHandler {
     function showDesktop(): string {
         if (Shell.setupLocked)
             return "locked";
-        DeskMenu.showDesktop(Niri.focusedOutput);
+        DeskMenu.showDesktop(Theme.desktop10 ? "" : Niri.focusedOutput);
         return "ok";
+    }
+    function desktop10Desk(action: string): void {
+        if (!Theme.desktop10 || Shell.locked || Shell.setupLocked || !Niri.focusedOutput)
+            return;
+        const output = Niri.focusedOutput;
+        if (action === "create")
+            Mission.desktop10Desks.createDesk(output);
+        else if (action === "close") {
+            const desk = Niri.activeWorkspace(output);
+            if (desk)
+                Mission.desktop10Desks.closeDesk(output, desk.id);
+        }
+    }
+    function desktop10Arrow(direction: string): void {
+        if (Theme.desktop10 && !Shell.locked && !Shell.setupLocked && ["left", "right", "up", "down"].includes(direction))
+            Niri.action("StackingArrow", { "direction": direction });
     }
     function macMinimize(): string {
         if (!GoldenGate.on || !AppMenu.window)
@@ -1577,6 +1599,11 @@ IpcHandler {
         Audio.changed("volume");
     }
     function panel(name: string, output: string): bool {
+        // Desktop 10's action center (Win+A) is a panel of its own at the screen's edge
+        if (Theme.desktop10 && name === "desktop10-actions") {
+            Shell.toggleActionCenter(output || Niri.focusedOutput);
+            return true;
+        }
         return PopupManager.showPanel(name, output);
     }
     function taskLabels(show: bool): void {

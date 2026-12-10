@@ -1,0 +1,19 @@
+// Рабочий стол 10. Файлы, снимки экрана и мультимедиа — из keybinds-common.kdl.
+binds {
+    Mod+S repeat=false allow-inhibiting=false hotkey-overlay-title="Поиск" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos open search"; }
+    Mod+I repeat=false hotkey-overlay-title="Параметры" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "settingsPage" "main"; }
+    Mod+A repeat=false hotkey-overlay-title="Уведомления и быстрые действия" { spawn-sh "exec ~/.config/quickshell/angelos/bin/angelos open actions"; }
+    Mod+Tab repeat=false hotkey-overlay-title="Рабочие столы и окна" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "mission"; }
+    Mod+L repeat=false hotkey-overlay-title="Блокировка" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "lock"; }
+
+    Mod+Left repeat=false hotkey-overlay-title="Привязать окно слева" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "desktop10Arrow" "left"; }
+    Mod+Right repeat=false hotkey-overlay-title="Привязать окно справа" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "desktop10Arrow" "right"; }
+    Mod+Up repeat=false hotkey-overlay-title="Развернуть или привязать окно сверху" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "desktop10Arrow" "up"; }
+    Mod+Down repeat=false hotkey-overlay-title="Восстановить, привязать снизу или свернуть окно" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "desktop10Arrow" "down"; }
+    Mod+Shift+Left hotkey-overlay-title="Окно на монитор слева" { move-window-to-monitor-left; }
+    Mod+Shift+Right hotkey-overlay-title="Окно на монитор справа" { move-window-to-monitor-right; }
+    Mod+Ctrl+D repeat=false hotkey-overlay-title="Создать рабочий стол" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "desktop10Desk" "create"; }
+    Mod+Ctrl+F4 repeat=false hotkey-overlay-title="Закрыть рабочий стол" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "desktop10Desk" "close"; }
+    Mod+Ctrl+Left hotkey-overlay-title="Предыдущий рабочий стол" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "ws" "up"; }
+    Mod+Ctrl+Right hotkey-overlay-title="Следующий рабочий стол" { spawn "qs" "-c" "angelos" "ipc" "call" "angelos" "ws" "down"; }
+}

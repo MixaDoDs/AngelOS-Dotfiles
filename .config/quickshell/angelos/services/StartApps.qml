@@ -100,6 +100,59 @@ Singleton {
             });
     }
 
+    // (services/AppLookup)
+    function taskKey(id, pid) {
+        return AppLookup.key(id, pid);
+    }
+    function taskPinEntry(id) {
+        const key = taskKey(id);
+        const pinned = (Config.bar.taskPinned || []).some(pin => taskKey(pin) === key);
+        return {
+            "id": "pinTask",
+            "label": pinned ? I18n.t("Открепить от панели задач", "Unpin from taskbar")
+                            : I18n.t("Закрепить на панели задач", "Pin to taskbar"),
+            "icon": "pin",
+            "run": () => {
+                const pins = Config.bar.taskPinned || [];
+                const rest = pins.filter(pin => taskKey(pin) !== key);
+                Config.bar.taskPinned = rest.length !== pins.length ? rest : pins.concat([id]);
+            }
+        };
+    }
+
+    readonly property var monitorOutputs: [...new Set(Niri.allWorkspaces.map(ws => ws.output).filter(Boolean))]
+    function monitorEntry(id) {
+        const key = taskKey(id);
+        const current = Config.desktop10Appearance.appMonitors?.[key] || "";
+        const outputs = current && !monitorOutputs.includes(current) ? monitorOutputs.concat([current]) : monitorOutputs;
+        return {
+            "id": "appMonitor",
+            "label": I18n.t("Монитор для новых окон", "Monitor for new windows"),
+            "icon": "monitor",
+            "children": ["", ...outputs].map(output => ({
+                "label": output || I18n.t("Автоматически", "Automatic"),
+                "checkable": true,
+                "checked": output === current,
+                "enabled": !output || monitorOutputs.includes(output),
+                "run": () => {
+                    const monitors = Object.assign({}, Config.desktop10Appearance.appMonitors);
+                    if (output)
+                        monitors[key] = output;
+                    else
+                        delete monitors[key];
+                    Config.desktop10Appearance.appMonitors = monitors;
+                }
+            }))
+        };
+    }
+    function monitorForWindow(window) {
+        if (!Theme.desktop10 || !window?.app_id || window.workspace_id == null)
+            return "";
+        const output = Config.desktop10Appearance.appMonitors?.[taskKey(window.app_id, window.pid)];
+        const workspace = Niri.workspaceById(window.workspace_id);
+        return workspace && output && output !== workspace.output && monitorOutputs.includes(output) ? output : "";
+    }
+
     function launch(app) {
         if (!app)
             return;

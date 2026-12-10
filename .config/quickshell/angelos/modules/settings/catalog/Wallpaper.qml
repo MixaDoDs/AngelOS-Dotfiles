@@ -19,6 +19,81 @@ CatPage {
         const w = Niri.activeWorkspace(output);
         return w ? w.idx : 1;
     }
+    CatGroup {
+        id: background
+        name: "background"
+        title: I18n.t("Фоновое изображение", "Background image")
+        icon: "image"
+        property string scope: "mode"
+        readonly property string current: Wallpapers.desktop10Background(scope, page.output, page.wsIdx)
+        CatCustom {
+            wide: true
+            CatBox {
+                Rectangle {
+                    width: Math.min(280, parent.width)
+                    height: Math.round(width * 9 / 16)
+                    color: Theme.desk
+                    border.color: Theme.edge
+                    Image {
+                        objectName: "desktop10-background-preview"
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        source: background.current ? "file://" + Wallpapers.display(background.current) : ""
+                        sourceSize: Qt.size(width * 2, height * 2)
+                        fillMode: Wallpapers.fillMode
+                        asynchronous: true
+                        onStatusChanged: if (status === Image.Error)
+                            Wallpapers.fit(background.current)
+                    }
+                }
+            }
+        }
+        CatChoice {
+            present: Quickshell.screens.length > 1
+            label: I18n.t("Монитор", "Monitor")
+            combo: true
+            model: Quickshell.screens.map(s => s.name)
+            currentValue: page.output
+            onActivated: v => page.output = v
+        }
+        CatChoice {
+            present: page.output !== ""
+            label: I18n.t("Применить к", "Apply to")
+            combo: true
+            model: [
+                { label: I18n.t("Рабочему столу 10", "Desktop 10"), value: "mode" },
+                { label: I18n.t("Выбранному монитору", "Selected monitor"), value: "output" },
+                { label: I18n.t("Текущему столу на мониторе", "Current workspace on monitor"), value: "workspace" }
+            ]
+            currentValue: background.scope
+            onActivated: v => background.scope = v
+        }
+        CatButton {
+            label: I18n.t("Изображение", "Image")
+            hint: Wallpapers.desktop10PickerError || background.current.replace(Config.home + "/", "~/")
+            text: I18n.t("Выбрать файл…", "Browse files…")
+            icon: "image"
+            enabled: !Wallpapers.desktop10Picking
+            onClicked: Wallpapers.pickDesktop10File(background.scope, page.output, page.wsIdx)
+        }
+        CatChoice {
+            label: I18n.t("Подгонка", "Fit")
+            combo: true
+            model: [
+                { label: I18n.t("Заполнить экран", "Fill screen"), value: "cover" },
+                { label: I18n.t("Показать целиком", "Fit image"), value: "contain" },
+                { label: I18n.t("Растянуть", "Stretch"), value: "stretch" }
+            ]
+            currentValue: Config.desktop10Wall.fit
+            onActivated: v => Config.desktop10Wall.fit = v
+        }
+        CatButton {
+            label: I18n.t("Фон по умолчанию", "Default background")
+            text: I18n.t("Сбросить", "Reset")
+            icon: "refresh"
+            onClicked: Wallpapers.setDesktop10Background(background.scope, page.output, page.wsIdx, "")
+        }
+    }
     // in hell: hell's own wallpaper, heaven's waits untouched (C2)
     CatCustom {
         wide: true

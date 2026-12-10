@@ -24,6 +24,10 @@ import qs.config
 // niri snapshots the window and tells us where it is (Niri.minimizeRequested), the snapshot flies
 // into the Dock and the window goes then (MinimizeWindow now). Bringing one back is the same
 // MoveWindowToWorkspace + FocusWindow: niri brings a minimized window back onto that workspace.
+// Desktop 10 on an angel-niri that knows SetMinimizeStyle (nativeStyle): niri itself sends the live
+// window into its taskbar button and back, as Windows does — no snapshot, no flight here; the shell
+// only asks (MinimizeWindow, the restore below) and tells niri where the buttons are
+// (SetMinimizeTargets, from Tasks.qml). A niri without it answers Err: the pixel flight as before.
 Singleton {
     id: root
 
@@ -198,7 +202,7 @@ Singleton {
     // the window on the screen, in the global logical coordinates grim takes
     function rectOf(w, output) {
         const s = Shell.screenByName(output);
-        const l = w.layout;
+        const l = Niri.layoutOf(w);
         if (!s || !l || !l.tile_size)
             return null;
         const pos = l.tile_pos_in_workspace_view || tiledPos(w, s);
@@ -221,7 +225,7 @@ Singleton {
     property var dockZone: ({})             // output -> the Dock's exclusive zone, px
     property var dockEdge: ({})             // output -> the edge it stands on: bottom | left | right
     function tiledPos(w, s) {
-        const l = w.layout;
+        const l = Niri.layoutOf(w);
         const ws = Niri.workspaceById(w.workspace_id);
         if (!ws || !ws.is_active || !w.is_focused || !l.pos_in_scrolling_layout)
             return null;
@@ -234,7 +238,7 @@ Singleton {
         if (WindowConfig.center !== "always" || size[0] > s.width - zl - zr)
             return null;
         const col = l.pos_in_scrolling_layout[0];
-        const column = Niri.windows.filter(x => x.workspace_id === w.workspace_id && !x.is_floating && x.layout && x.layout.pos_in_scrolling_layout && x.layout.pos_in_scrolling_layout[0] === col && x.layout.tile_size).sort((a, b) => a.layout.pos_in_scrolling_layout[1] - b.layout.pos_in_scrolling_layout[1]);
+        const column = Niri.withLayouts(Niri.windows).filter(x => x.workspace_id === w.workspace_id && !x.is_floating && x.layout && x.layout.pos_in_scrolling_layout && x.layout.pos_in_scrolling_layout[0] === col && x.layout.tile_size).sort((a, b) => a.layout.pos_in_scrolling_layout[1] - b.layout.pos_in_scrolling_layout[1]);
         const gap = Math.max(0, WindowConfig.gaps);
         const total = column.reduce((a, x) => a + x.layout.tile_size[1], 0) + gap * Math.max(0, column.length - 1);
         let y = s.height - zb - gap - total;
@@ -335,7 +339,10 @@ Singleton {
             "rect": r
         };
         origin = o;
-        if (snapshot) {
+        // niri animates it itself (Desktop 10): nothing flies, the picture is not kept
+        if (snapshot && nativeStyle)
+            Quickshell.execDetached(["rm", "-f", snapshot]);
+        else if (snapshot) {
             const sh = Object.assign({}, shots);
             sh[id] = "file://" + snapshot;
             shots = sh;
@@ -518,7 +525,7 @@ Singleton {
     // the pixel skins on angel-niri: a pixel Scale into the taskbar, the snapshot a mosaic of art
     // pixels (Background.qml mounts the same MacMinimizeFx, Tasks.qml writes the slots)
     // (a bar on the left or right: the funnel only goes up or down, so no flight there)
-    readonly property int flightMs: GoldenGate.on ? Motion.ms(effect === "genie" ? 560 : 380) : Niri.nativeMinimize && ["top", "bottom"].includes(Config.bar.edge || "bottom") ? Motion.ms(300) : 0
+    readonly property int flightMs: GoldenGate.on ? Motion.ms(effect === "genie" ? 560 : 380) : nativeStyle ? 0 : Niri.nativeMinimize && ["top", "bottom"].includes(Config.bar.edge || "bottom") ? Motion.ms(300) : 0
     // flightMs is 0 where no MacMinimizeFx is up: nothing would land a flight, and a window
     // waiting for its landing never came back (#111)
     readonly property bool canFly: flightMs > 0 && !Shell.desktopHeld
@@ -692,6 +699,106 @@ Singleton {
                     }
                 });
         }
+    }
+
+    // ---- Desktop 10: niri's own minimizing (angel-niri, SetMinimizeStyle) ----
+    // the style follows the skin, sent again with every new event stream (niri restarted, or the
+    // stream came back); nativeStyle: niri took it — an Err (an older niri) leaves the flights on
+    property bool nativeStyle: false
+    function _sendStyle() {
+        if (!Niri.available)
+            return;
+        const on = Theme.desktop10;
+        Niri.request({
+            "Action": {
+                "SetMinimizeStyle": {
+                    "native": on
+                }
+            }
+        }, (ok, err) => {
+            root.nativeStyle = on && !err;
+            root._sentTargets = "";
+            if (root.nativeStyle)
+                targetsLater.restart();
+        }, true);
+    }
+    Connections {
+        target: Theme
+        function onDesktop10Changed() {
+            root._sendStyle();
+        }
+    }
+    Connections {
+        target: Niri
+        function onWindowsReset() {
+            root._sendStyle();
+        }
+    }
+    // where each window's taskbar button is, for niri to minimize the window into:
+    // output + "|" + window id -> {window_id, output, x, y, width, height} (that output's logical
+    // px). Tasks.qml writes them as its buttons are laid out (no binding: they move every frame
+    // of a drag); niri gets them in one go 100 ms after the last change. Right before, the bars
+    // tell them again (slotsWanted): the bar slides under its buttons without their own x moving
+    // (Start or the search box settling) — and for that alone, a look every few seconds, sent
+    // only when something moved
+    property var targets: ({})
+    property bool _collecting: false
+    function noteTarget(output, ids, rect) {
+        for (const id of ids)
+            targets[output + "|" + id] = {
+                "window_id": id,
+                "output": output,
+                "x": Math.round(rect[0]),
+                "y": Math.round(rect[1]),
+                "width": Math.round(rect[2]),
+                "height": Math.round(rect[3])
+            };
+        if (nativeStyle && !_collecting)
+            targetsLater.restart();
+    }
+    property string _sentTargets: ""
+    Timer {
+        id: targetsLater
+        interval: 100
+        onTriggered: root._sendTargets()
+    }
+    Timer {
+        running: root.nativeStyle
+        repeat: true
+        interval: 3000
+        onTriggered: root._sendTargets()
+    }
+    function _sendTargets() {
+        if (!nativeStyle)
+            return;
+        _collecting = true;
+        for (const s of Shell.screens)
+            slotsWanted(s.name);
+        _collecting = false;
+        // one a window, on the bar of its own screen when there is one there; the gone ones dropped
+        const by = {};
+        for (const k of Object.keys(targets)) {
+            const t = targets[k];
+            const w = Niri.windows.find(x => x.id === t.window_id);
+            if (!w) {
+                delete targets[k];
+                continue;
+            }
+            if (!by[t.window_id] || t.output === outputOf(w))
+                by[t.window_id] = t;
+        }
+        const list = Object.values(by).sort((a, b) => a.window_id - b.window_id);
+        const sig = JSON.stringify(list);
+        if (sig === _sentTargets)
+            return;
+        _sentTargets = sig;
+        Niri.request({
+            "Action": {
+                "SetMinimizeTargets": {
+                    "targets": list
+                }
+            }
+        }, null, true);
     }
 
     // ---- kept over a restart of the shell: the snapshots, where the windows came from, the order ----

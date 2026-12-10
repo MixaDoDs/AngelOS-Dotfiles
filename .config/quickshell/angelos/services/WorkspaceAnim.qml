@@ -381,12 +381,17 @@ Singleton {
                     const a = line.trim().match(/^alttab (next|prev|cancel|apps|appsback|appwin|appwinback)$/);
                     // the launcher, the clipboard and the session menu (`angelos open …`): their keys
                     // answer ~40 ms sooner than through `qs ipc`
-                    const o = line.trim().match(/^open (launcher|clipboard|session|mission)$/);
+                    const o = line.trim().match(/^open (launcher|clipboard|session|mission|search|actions)$/);
                     if (o) {
                         client.reply("ok");
                         if (Shell.setupLocked)
                             return;
-                        if (o[1] === "mission")
+                        // Desktop 10's Win+S and Win+A: open, or close what is open
+                        if (o[1] === "search")
+                            Shell.toggleSearch(Niri.focusedOutput);
+                        else if (o[1] === "actions")
+                            Shell.toggleActionCenter(Niri.focusedOutput);
+                        else if (o[1] === "mission")
                             Mission.toggle();
                         else
                             Shell[o[1] + "Open"] = !Shell[o[1] + "Open"];

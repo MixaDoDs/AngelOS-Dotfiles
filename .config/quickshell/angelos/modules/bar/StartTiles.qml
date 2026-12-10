@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs.config
 import qs.services
@@ -21,16 +22,25 @@ PxBox {
     signal menuAsked(var items, Item item, real x, real y)
     property int current: -1
     property string query: ""
+    readonly property bool desktop10: Theme.desktop10
+    property real roomWidth: 0
     property real room: 0                       // StartOverlay: the screen's room for it
-    readonly property var prefs: StartPrefs.of("tiles")
+    readonly property var prefs: StartPrefs.of(desktop10 ? "desktop10" : "tiles")
 
     function px(n) {
         return StartPrefs.px(prefs, n);
     }
     readonly property int iu: prefs.iu
-    readonly property int pad: px(8)
-    readonly property int gap: px(4)
-    readonly property int sectionGap: px(6)
+    readonly property int pad: desktop10 ? 4 : px(8)
+    readonly property int gap: desktop10 ? 8 : px(4)
+    readonly property int sectionGap: desktop10 ? 12 : px(6)
+    // Desktop 10: Windows 10's Start — the narrow rail on the left (its menu, you, the folders,
+    // Settings, Power), the apps A–Z (a click on a letter: the letters, to jump), the tiles;
+    // no search box: typing opens the search (Shell.openSearch). Its top and right edges resize it.
+    readonly property int railW: desktop10 ? 48 : 0
+    property bool railOpen: false
+    property bool letters: false
+    readonly property bool listShown: !desktop10 || Config.desktop10Appearance.startAppList !== false
     readonly property int innerW: width - pad * 2
     readonly property color accentColor: prefs.accentColor
     readonly property int selBorder: Math.max(1, Math.floor(iu / 2))
@@ -38,14 +48,18 @@ PxBox {
     readonly property int frame: Math.max(1, iu)
 
     // ---- the tile grid: square cells, a wide tile takes two side by side ----
-    readonly property int cols: prefs.columns > 0 ? Math.max(3, Math.min(8, prefs.columns)) : 4
-    readonly property int tileIcon: iu * Math.round(13 * prefs.icons)
-    readonly property int cell: Math.max(px(34), tileIcon + px(prefs.labels ? 16 : 10))
-    readonly property int cellGap: px(2)
+    readonly property int wantedCols: prefs.columns > 0 ? Math.max(3, Math.min(8, prefs.columns)) : 4
+    readonly property int cols: desktop10 && roomWidth > 0 ? Math.max(2, Math.min(wantedCols, Math.floor((roomWidth - railW - pad * 2 - sectionGap - (listShown ? Math.min(240, roomWidth / 3) : 0) + cellGap) / (cell + cellGap)))) : wantedCols
+    // (Desktop 10: Windows' medium tile, 100 px with a 32 px icon, a 4 px gap)
+    readonly property int tileIcon: desktop10 ? Math.round(32 * prefs.icons) : iu * Math.round(13 * prefs.icons)
+    readonly property int cell: desktop10 ? Math.max(84, Math.round(tileIcon * 3)) : Math.max(px(34), tileIcon + px(prefs.labels ? 16 : 10))
+    readonly property int cellGap: desktop10 ? 4 : px(2)
     readonly property int tilesW: cols * cell + (cols - 1) * cellGap
-    readonly property int listW: Math.round(prefs.unit * 104 * prefs.size)
+    readonly property int naturalListW: desktop10 ? (listShown ? Math.round(250 * prefs.size) : 0) : Math.round(prefs.unit * 104 * prefs.size)
+    readonly property int listW: desktop10 && roomWidth > 0 ? Math.max(0, Math.min(naturalListW, roomWidth - railW - tilesW - pad * 2 - sectionGap)) : naturalListW
+    readonly property int listGap: desktop10 && !listShown ? 0 : sectionGap
 
-    readonly property var sizes: Config.bar.startTiles || ({})
+    readonly property var sizes: (desktop10 ? Config.bar.desktop10Tiles : Config.bar.startTiles) || ({})
     // Telegram and Discord (and its clients): the tile counts what came from it, unread
     readonly property var chats: ({
             "telegram": /telegram|ayugram|kotatogram|64gram/i,
@@ -84,6 +98,14 @@ PxBox {
                 "app": a,
                 "live": chatOf(a)
             });
+        const order = sizes["~order"] || [];
+        if (desktop10 && order.length) {
+            const position = key => {
+                const index = order.indexOf(key);
+                return index < 0 ? order.length : index;
+            };
+            t.sort((a, b) => position(a.key) - position(b.key));
+        }
         return t;
     }
     function isWide(t) {
@@ -96,7 +118,21 @@ PxBox {
             all[key] = size;
         else
             delete all[key];
-        Config.bar.startTiles = all;
+        if (desktop10)
+            Config.bar.desktop10Tiles = all;
+        else
+            Config.bar.startTiles = all;
+    }
+    function moveTile(key, step) {
+        const order = tiles.map(tile => tile.key);
+        const from = order.indexOf(key);
+        const to = from + step;
+        if (from < 0 || to < 0 || to >= order.length)
+            return;
+        order.splice(from, 1);
+        order.splice(to, 0, key);
+        setSize("~order", order);
+        current = to;
     }
     function setWide(t, wide) {
         setSize(t.key, wide === !!t.live ? "" : wide ? "wide" : "small");
@@ -139,17 +175,21 @@ PxBox {
         return out;
     }
     readonly property int tileRows: places.reduce((m, p) => Math.max(m, p.r + 1), 1)
-    readonly property int headH: Math.ceil(tilesHead.implicitHeight)
-    readonly property int footerH: prefs.user || prefs.power ? px(20) : 0
-    readonly property int chrome: pad + (prefs.search ? Math.ceil(field.implicitHeight) + sectionGap : 0) + headH + sectionGap + pad + (footerH > 0 ? footerH + inset : 0)
+    readonly property int headH: desktop10 ? 0 : Math.ceil(tilesHead.implicitHeight)
+    readonly property int footerH: !desktop10 && (prefs.user || prefs.power) ? px(20) : 0
+    readonly property int chrome: desktop10 ? pad * 2 + 8 : pad + (searchVisible ? Math.ceil(field.implicitHeight) + sectionGap : 0) + headH + sectionGap + pad + (footerH > 0 ? footerH + inset : 0)
     // the rows that fit in the room; more scroll inside
     readonly property int fitRows: room > 0 ? Math.max(1, Math.floor((room - chrome + cellGap) / (cell + cellGap))) : 6
-    readonly property int shownRows: Math.max(3, Math.min(6, fitRows, prefs.rows > 0 ? prefs.rows : 5))
-    readonly property int bodyH: shownRows * cell + (shownRows - 1) * cellGap
+    readonly property int shownRows: Math.max(desktop10 ? 2 : 3, Math.min(6, fitRows, prefs.rows > 0 ? prefs.rows : 5))
+    // Desktop 10: never shorter than the rail (its menu, you, the folders, power), or its bottom
+    // group would climb out over the top of the menu; within the screen's room
+    readonly property int railH: desktop10 ? railTop.height + railBottom.height + 8 : 0
+    readonly property int bodyH: Math.max(shownRows * cell + (shownRows - 1) * cellGap, (room > 0 ? Math.min(railH, room) : railH) - chrome)
 
+    readonly property bool searchVisible: !desktop10 && prefs.search
     readonly property bool searching: query.trim() !== ""
     readonly property var results: searching ? StartApps.searchAll(query, 40) : []
-    readonly property var appList: StartPrefs.sorted("tiles", StartApps.apps)
+    readonly property var appList: desktop10 ? StartApps.apps : StartPrefs.sorted("tiles", StartApps.apps)
     readonly property int count: searching ? results.length : tiles.length
 
     function setQuery(t) {
@@ -157,13 +197,18 @@ PxBox {
         query = t;
         current = t ? 0 : -1;
     }
+    function focusSearch() {
+        field.focusField();
+    }
     function reset() {
         current = -1;
         query = "";
+        letters = false;
+        railOpen = false;
         field.text = "";
         allList.positionViewAtBeginning();
         tilesView.contentY = 0;
-        if (prefs.typeSearch && prefs.search)
+        if (prefs.typeSearch && searchVisible)
             Qt.callLater(() => field.focusField());
     }
     function run(app) {
@@ -194,7 +239,9 @@ PxBox {
     function appMenu(app, open) {
         return [
             {
-                "label": onTiles(app) ? I18n.t("Открепить", "Unpin") : I18n.t("Закрепить", "Pin"),
+                "label": desktop10
+                    ? (onTiles(app) ? I18n.t("Открепить от «Пуска»", "Unpin from Start") : I18n.t("Закрепить в «Пуске»", "Pin to Start"))
+                    : (onTiles(app) ? I18n.t("Открепить", "Unpin") : I18n.t("Закрепить", "Pin")),
                 "icon": "pin",
                 "run": () => togglePin(app)
             },
@@ -203,7 +250,7 @@ PxBox {
                 "icon": "play",
                 "run": open
             }
-        ];
+        ].concat(desktop10 ? [StartApps.taskPinEntry(app.id), StartApps.monitorEntry(app.id)] : []);
     }
     // a tile's menu: open (apps), its size, take it off; then the way back for a live tile taken off
     function tileMenu(t, open) {
@@ -223,6 +270,22 @@ PxBox {
             "icon": "pin",
             "run": () => takeOff(t)
         });
+        if (desktop10) {
+            if (t.app)
+                m.push(StartApps.taskPinEntry(t.app.id), StartApps.monitorEntry(t.app.id));
+            const i = tiles.findIndex(tile => tile.key === t.key);
+            m.push({
+                "label": I18n.t("Передвинуть раньше", "Move earlier"),
+                "icon": "arrowLeft",
+                "enabled": i > 0,
+                "run": () => moveTile(t.key, -1)
+            }, {
+                "label": I18n.t("Передвинуть позже", "Move later"),
+                "icon": "arrowRight",
+                "enabled": i >= 0 && i < tiles.length - 1,
+                "run": () => moveTile(t.key, 1)
+            });
+        }
         if (sizes["~music"] === "off")
             m.push({
                 "label": I18n.t("Вернуть плитку музыки", "Bring back the music tile"),
@@ -293,8 +356,21 @@ PxBox {
             tilesView.contentY = y + cell - tilesView.height;
     }
     function key(e) {
+        if (desktop10 && (letters || railOpen) && e.key === Qt.Key_Escape) {
+            letters = false;
+            railOpen = false;
+            e.accepted = true;
+            return;
+        }
         if (nav(e))
             return;
+        // Desktop 10: typing in Start is a search, in Windows 10's search flyout
+        if (desktop10 && e.text && e.text.trim() !== "" && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            const at = root.mapToItem(null, 0, 0);
+            Shell.morphStartToSearch(Qt.rect(at.x, at.y, root.width, root.height), e.text);
+            e.accepted = true;
+            return;
+        }
         if (e.text && e.text.trim() !== "" && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             field.text += e.text;
             query = field.text;
@@ -321,12 +397,12 @@ PxBox {
         return true;
     }
 
-    width: pad * 2 + listW + sectionGap + tilesW
+    width: railW + pad * 2 + listW + listGap + tilesW
     height: chrome + bodyH
-    color: Qt.alpha(Theme.menuSurface, prefs.alpha)
+    color: desktop10 ? (prefs.opacity ? Qt.alpha(Theme.desktop10FlyoutSolid, prefs.alpha) : Theme.desktop10Flyout) : Qt.alpha(Theme.menuSurface, prefs.alpha)
     edgeColor: Theme.menuBorder
     flat: true
-    shadow: Config.appearance.shadows && prefs.shadow
+    shadow: !desktop10 && Config.appearance.shadows && prefs.shadow
 
     component RowIcon: StartGlyph {
         x: root.gap
@@ -350,7 +426,7 @@ PxBox {
         readonly property bool live: !!modelData.live
         readonly property bool sel: root.current === index
         readonly property int unread: modelData.live === "telegram" || modelData.live === "discord" ? root.unreadOf(modelData.live) : 0
-        readonly property color ink: live ? Theme.inkOn(root.accentColor) : Theme.text
+        readonly property color ink: root.desktop10 ? "#ffffff" : live ? Theme.inkOn(root.accentColor) : Theme.text
         x: place.c * (root.cell + root.cellGap)
         y: place.r * (root.cell + root.cellGap)
         width: place.w * root.cell + (place.w - 1) * root.cellGap
@@ -358,26 +434,28 @@ PxBox {
 
         Rectangle {
             anchors.fill: parent
-            color: tile.live ? (tm.pressed ? Theme.mix(root.accentColor, "#000000", 0.15) : root.accentColor) : Qt.alpha(Theme.menuHeader, tm.pressed ? 1 : 0.85)
-            border.width: tile.sel || tm.containsMouse ? root.frame : 0
-            border.color: tile.live ? Theme.mix(root.accentColor, "#ffffff", 0.55) : root.accentColor
+            // (Desktop 10: every tile in the accent's darker shade, as Windows 10's)
+            color: root.desktop10 ? Qt.alpha(Theme.mix(root.accentColor, "#000000", tm.pressed ? 0.4 : tile.live ? 0.1 : 0.3), Theme.desktop10Glass ? 0.88 : 1) : tile.live ? (tm.pressed ? Theme.mix(root.accentColor, "#000000", 0.15) : root.accentColor) : Qt.alpha(Theme.menuHeader, tm.pressed ? 1 : 0.85)
+            border.width: tile.sel || tm.containsMouse ? (root.desktop10 ? 2 : root.frame) : 0
+            border.color: root.desktop10 ? Qt.alpha("#ffffff", 0.45) : tile.live ? Theme.mix(root.accentColor, "#ffffff", 0.55) : root.accentColor
         }
         // a pin: the icon in the middle, the name at the bottom left (as Windows 10 does)
         AppIcon {
             visible: !!tile.modelData.app
             x: tile.wide ? root.px(5) : Math.floor((tile.width - width) / 2)
-            y: tile.wide ? Math.floor((tile.height - height) / 2) : Math.floor((tile.height - (root.prefs.labels ? root.px(7) : 0) - height) / 2)
+            y: tile.wide ? Math.floor((tile.height - height) / 2) : Math.floor((tile.height - (root.prefs.labels ? (root.desktop10 ? 18 : root.px(7)) : 0) - height) / 2)
             iconName: tile.modelData.app ? tile.modelData.app.icon || "" : ""
             appId: tile.modelData.app ? tile.modelData.app.id || "" : ""
             size: root.tileIcon
         }
         PxText {
             visible: !!tile.modelData.app && (root.prefs.labels || tile.wide) && !(tile.wide && tile.unread > 0)
-            x: tile.wide ? root.px(5) + root.tileIcon + root.px(4) : root.px(3)
-            y: tile.wide ? Math.floor((tile.height - height) / 2) : tile.height - height - root.px(2)
+            x: tile.wide ? root.px(5) + root.tileIcon + root.px(4) : root.desktop10 ? 8 : root.px(3)
+            y: tile.wide ? Math.floor((tile.height - height) / 2) : tile.height - height - (root.desktop10 ? 6 : root.px(2))
             width: tile.width - x - root.px(3)
             text: tile.modelData.app ? tile.modelData.app.name || "" : ""
             kind: "tiny"
+            font.pixelSize: root.desktop10 ? 12 : Theme.sizeTiny
             color: tile.ink
             elide: Text.ElideRight
             maximumLineCount: 1
@@ -522,14 +600,14 @@ PxBox {
     }
 
     Column {
-        x: root.pad - root.inset
-        y: root.pad - root.inset
-        width: root.innerW
+        x: root.railW + root.pad - root.inset
+        y: root.pad - root.inset + (root.desktop10 ? 4 : 0)
+        width: root.innerW - root.railW
         spacing: root.sectionGap
 
         PxField {
             id: field
-            visible: root.prefs.search
+            visible: root.searchVisible
             keepFocus: true
             width: parent.width
             height: Math.ceil(implicitHeight)
@@ -545,6 +623,7 @@ PxBox {
         }
 
         Item {
+            visible: !root.desktop10
             width: parent.width
             height: root.headH
             PxText {
@@ -567,7 +646,7 @@ PxBox {
             // all apps, A–Z with letter headers; the mouse's (the keys walk the tiles)
             ListView {
                 id: allList
-                visible: !root.searching
+                visible: !root.searching && root.listShown && !root.letters
                 width: root.listW
                 height: parent.height
                 clip: true
@@ -579,30 +658,48 @@ PxBox {
                     required property int index
                     readonly property string letter: String(modelData.name || "?").charAt(0).toUpperCase()
                     readonly property bool first: index === 0 || letter !== String(root.appList[index - 1].name || "?").charAt(0).toUpperCase()
-                    readonly property int letterH: first ? Math.ceil(letterText.implicitHeight) + root.px(2) : 0
+                    readonly property int letterH: first ? (root.desktop10 ? 36 : Math.ceil(letterText.implicitHeight) + root.px(2)) : 0
                     width: allList.width
                     height: letterH + row.height
+                    // Desktop 10: the letter is a button — the letters to jump to (Windows 10's)
+                    Rectangle {
+                        visible: li.first && root.desktop10
+                        width: parent.width
+                        height: li.letterH
+                        color: letterMouse.containsMouse ? Qt.alpha(Theme.text, 0.1) : "transparent"
+                        MouseArea {
+                            id: letterMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.letters = true
+                        }
+                    }
                     PxText {
                         id: letterText
                         visible: li.first
-                        x: root.gap
+                        x: root.desktop10 ? 12 : root.gap
+                        y: root.desktop10 ? Math.floor((li.letterH - height) / 2) : 0
                         text: li.letter
-                        kind: "title"
-                        color: root.accentColor
-                        topPadding: root.px(2)
+                        kind: root.desktop10 ? "body" : "title"
+                        color: root.desktop10 ? Theme.text : root.accentColor
+                        topPadding: root.desktop10 ? 0 : root.px(2)
                     }
                     Rectangle {
                         id: row
                         y: li.letterH
                         width: allList.width
-                        height: root.px(14)
-                        color: lm.containsMouse ? Qt.alpha(root.accentColor, 0.14) : "transparent"
+                        height: root.desktop10 ? 36 : root.px(14)
+                        color: lm.containsMouse ? (root.desktop10 ? Qt.alpha(Theme.text, 0.1) : Qt.alpha(root.accentColor, 0.14)) : "transparent"
                         RowIcon {
+                            x: root.desktop10 ? 8 : root.gap
+                            width: root.desktop10 ? 32 : Math.max(root.px(12), root.iu * 12)
+                            height: root.desktop10 ? 32 : Math.max(root.px(11), root.iu * 11)
                             app: li.modelData
-                            appSize: root.iu * Math.round(10 * root.prefs.icons)
+                            appSize: root.desktop10 ? Math.round(24 * root.prefs.icons) : root.iu * Math.round(10 * root.prefs.icons)
                         }
                         PxText {
-                            x: root.gap + Math.max(root.px(12), root.iu * 12) + root.gap
+                            x: root.desktop10 ? 48 : root.gap + Math.max(root.px(12), root.iu * 12) + root.gap
                             width: parent.width - root.gap - x
                             elide: Text.ElideRight
                             anchors.verticalCenter: parent.verticalCenter
@@ -628,10 +725,60 @@ PxBox {
                 }
             }
 
+            // Desktop 10: the letters over the list, those with apps lit; a click scrolls there
+            Grid {
+                id: letterGrid
+                visible: root.letters && !root.searching
+                width: root.listW
+                height: parent.height
+                clip: true
+                // the Cyrillic letters too when an app's name starts with one; as many columns as it
+                // takes for the letters to fit the list's height
+                readonly property bool cyrillic: root.appList.some(a => /^[А-ЯЁ]/i.test(String(a.name || "")))
+                readonly property var all: ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""), ...(cyrillic ? "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ".split("") : [])]
+                columns: Math.max(4, Math.ceil(all.length / Math.max(1, Math.floor(height / 44))))
+                readonly property int cellW: Math.floor(width / columns)
+                Repeater {
+                    model: letterGrid.visible ? letterGrid.all : []
+                    Rectangle {
+                        id: lc
+                        required property string modelData
+                        readonly property int at: modelData === "#" ? root.appList.findIndex(a => !/^[A-ZА-ЯЁ]/i.test(String(a.name || ""))) : root.appList.findIndex(a => String(a.name || "?").charAt(0).toUpperCase() === modelData)
+                        width: letterGrid.cellW
+                        height: Math.min(letterGrid.cellW, 44)
+                        color: lcm.containsMouse && at >= 0 ? Qt.alpha(Theme.text, 0.1) : "transparent"
+                        PxText {
+                            anchors.centerIn: parent
+                            text: lc.modelData
+                            font.pixelSize: 20
+                            color: lc.at >= 0 ? Theme.text : Qt.alpha(Theme.text, 0.3)
+                        }
+                        MouseArea {
+                            id: lcm
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: lc.at >= 0
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.letters = false;
+                                allList.positionViewAtIndex(lc.at, ListView.Beginning);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // the wheel glides, as Windows' Start (widgets/SmoothWheel)
+            SmoothWheel {
+                anchors.fill: allList
+                flick: allList
+                step: root.desktop10 ? 108 : Theme.u * 30
+            }
+
             Flickable {
                 id: tilesView
                 visible: !root.searching
-                x: root.listW + root.sectionGap
+                x: root.listW + root.listGap
                 width: root.tilesW
                 height: parent.height
                 clip: true
@@ -643,6 +790,12 @@ PxBox {
                     model: tilesView.visible ? root.tiles : []
                     delegate: Tile {}
                 }
+            }
+
+            SmoothWheel {
+                anchors.fill: tilesView
+                flick: tilesView
+                step: root.cell + root.cellGap
             }
 
             // search results: one list across the menu, best first
@@ -725,6 +878,11 @@ PxBox {
                     }
                 }
             }
+            SmoothWheel {
+                anchors.fill: resultList
+                flick: resultList
+                step: root.desktop10 ? 108 : Theme.u * 30
+            }
         }
     }
 
@@ -750,10 +908,227 @@ PxBox {
         }
         StartButtonRow {
             visible: root.prefs.power
+            ids: root.desktop10 ? ["settings", "power"] : Config.bar.startButtons
             unit: root.prefs.unit
             iu: root.iu
             x: parent.width - (root.pad - root.inset) - width
             y: Math.floor((parent.height - height) / 2)
+        }
+    }
+
+    // ---- Desktop 10: Windows 10's rail and resizing ----
+    // the folders that can stand on the rail (Settings → Personalization → Start)
+    readonly property var railFolders: ({
+            "explorer": {"icon": "folder", "label": I18n.t("Проводник", "File Explorer"), "run": () => Shell.openPath(StartItems.folder(""))},
+            "documents": {"icon": "documents", "label": I18n.t("Документы", "Documents"), "run": () => Shell.openPath(StartItems.folder("Documents"))},
+            "downloads": {"icon": "download", "label": I18n.t("Загрузки", "Downloads"), "run": () => Shell.openPath(StartItems.folder("Downloads"))},
+            "music": {"icon": "music", "label": I18n.t("Музыка", "Music"), "run": () => Shell.openPath(StartItems.folder("Music"))},
+            "pictures": {"icon": "pictures", "label": I18n.t("Изображения", "Pictures"), "run": () => Shell.openPath(StartItems.folder("Pictures"))},
+            "videos": {"icon": "videos", "label": I18n.t("Видео", "Videos"), "run": () => Shell.openPath(StartItems.folder("Videos"))},
+            "settings": {"icon": "gear", "label": I18n.t("Параметры", "Settings"), "run": () => Shell.openSettings("")}
+        })
+    function powerMenu() {
+        return [
+            {"label": I18n.t("Спящий режим", "Sleep"), "icon": "moon", "run": () => root.act(() => Shell.suspend())},
+            {"label": I18n.t("Завершение работы", "Shut down"), "icon": "power", "run": () => root.act(() => Shell.sessionAction("poweroff"))},
+            {"label": I18n.t("Перезагрузка", "Restart"), "icon": "refresh", "run": () => root.act(() => Shell.sessionAction("reboot"))}
+        ];
+    }
+    function userMenu() {
+        return [
+            {"label": I18n.t("Изменить параметры учётной записи", "Change account settings"), "icon": "user", "run": () => root.act(() => Shell.openSettings("bar"))},
+            {"label": I18n.t("Заблокировать", "Lock"), "icon": "lock", "run": () => root.act(() => Shell.sessionAction("lock"))},
+            {"label": I18n.t("Выход", "Sign out"), "icon": "logout", "run": () => root.act(() => Shell.sessionAction("logout"))}
+        ];
+    }
+    component RailButton: Rectangle {
+        id: rb
+        property string icon: ""
+        property string label: ""
+        property bool avatar: false
+        signal activated(real x, real y)
+        width: rail.width
+        height: 48
+        color: rbm.pressed ? Qt.alpha(Theme.text, 0.18) : rbm.containsMouse ? Qt.alpha(Theme.text, 0.1) : "transparent"
+        PxIcon {
+            visible: !rb.avatar
+            x: Math.round((root.railW - width) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            name: rb.icon
+            pixel: 2
+            ink: Theme.text
+        }
+        Rectangle {
+            visible: rb.avatar
+            x: Math.round((root.railW - width) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            width: 28
+            height: 28
+            radius: 14
+            color: Theme.faceAlt
+            Image {
+                id: avatarPic
+                anchors.fill: parent
+                source: StartPrefs.avatarUrl
+                sourceSize: Qt.size(56, 56)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                visible: false
+            }
+            PxIcon {
+                anchors.centerIn: parent
+                visible: avatarPic.status !== Image.Ready
+                name: "user"
+                pixel: 2
+                ink: Theme.text
+            }
+            // round like Windows 10's account picture
+            MultiEffect {
+                anchors.fill: parent
+                visible: avatarPic.status === Image.Ready
+                source: avatarPic
+                maskEnabled: true
+                maskSource: avatarMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+            Item {
+                id: avatarMask
+                anchors.fill: parent
+                visible: false
+                layer.enabled: true
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    antialiasing: true
+                }
+            }
+        }
+        PxText {
+            visible: root.railOpen
+            x: root.railW
+            anchors.verticalCenter: parent.verticalCenter
+            width: rail.width - x - 8
+            elide: Text.ElideRight
+            text: rb.label
+        }
+        MouseArea {
+            id: rbm
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: m => rb.activated(m.x, m.y)
+        }
+    }
+    Rectangle {
+        id: rail
+        visible: root.desktop10
+        z: 5
+        width: root.railOpen ? Math.max(root.railW, 256) : root.railW
+        height: root.height
+        color: root.railOpen ? Theme.desktop10FlyoutSolid : "transparent"
+        Rectangle {
+            visible: root.railOpen
+            anchors.right: parent.right
+            width: 1
+            height: parent.height
+            color: Qt.alpha(Theme.text, 0.12)
+        }
+        Behavior on width {
+            NumberAnimation {
+                duration: Motion.ms(140)
+                easing.type: Easing.OutCubic
+            }
+        }
+        Column {
+            id: railTop
+            anchors.top: parent.top
+            anchors.topMargin: 4
+            RailButton {
+                icon: "hamburger"
+                label: I18n.t("Развернуть", "Expand")
+                onActivated: root.railOpen = !root.railOpen
+            }
+        }
+        Column {
+            id: railBottom
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 4
+            RailButton {
+                id: userButton
+                avatar: true
+                label: StartPrefs.userName
+                onActivated: (x, y) => root.menuAsked(root.userMenu(), userButton, x, y)
+            }
+            Repeater {
+                model: (Config.desktop10Appearance.startFolders || []).filter(id => !!root.railFolders[id])
+                RailButton {
+                    required property string modelData
+                    icon: root.railFolders[modelData].icon
+                    label: root.railFolders[modelData].label
+                    onActivated: root.act(root.railFolders[modelData].run)
+                }
+            }
+            RailButton {
+                id: powerButton
+                icon: "power"
+                label: I18n.t("Выключение", "Power")
+                onActivated: (x, y) => root.menuAsked(root.powerMenu(), powerButton, x, y)
+            }
+        }
+    }
+    // the open rail closes on a click beside it
+    MouseArea {
+        visible: root.railOpen
+        z: 4
+        anchors.fill: parent
+        onClicked: root.railOpen = false
+    }
+    // Windows 10's resizing: the top edge for the rows of tiles, the right edge for their columns
+    // (Start → Fine-tune keeps them: StartPrefs "rows", "columns")
+    MouseArea {
+        id: topEdge
+        visible: root.desktop10
+        z: 6
+        width: parent.width
+        height: 6
+        cursorShape: Qt.SizeVerCursor
+        property real startY: 0
+        property int startRows: 0
+        onPressed: m => {
+            startY = mapToItem(null, m.x, m.y).y;
+            startRows = root.shownRows;
+        }
+        onPositionChanged: m => {
+            if (!pressed)
+                return;
+            const dy = startY - mapToItem(null, m.x, m.y).y;
+            const rows = Math.max(2, Math.min(6, root.fitRows, startRows + Math.round(dy / (root.cell + root.cellGap))));
+            if (rows !== root.shownRows)
+                StartPrefs.set("desktop10", "rows", rows);
+        }
+    }
+    MouseArea {
+        id: rightEdge
+        visible: root.desktop10
+        z: 6
+        x: parent.width - width
+        width: 6
+        height: parent.height
+        cursorShape: Qt.SizeHorCursor
+        property real startX: 0
+        property int startCols: 0
+        onPressed: m => {
+            startX = mapToItem(null, m.x, m.y).x;
+            startCols = root.cols;
+        }
+        onPositionChanged: m => {
+            if (!pressed)
+                return;
+            const dx = mapToItem(null, m.x, m.y).x - startX;
+            const cols = Math.max(3, Math.min(8, startCols + Math.round(dx / (root.cell + root.cellGap))));
+            if (cols !== root.cols)
+                StartPrefs.set("desktop10", "columns", cols);
         }
     }
 }

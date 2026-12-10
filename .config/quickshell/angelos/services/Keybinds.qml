@@ -20,7 +20,7 @@ Singleton {
     property string log: ""
     property bool failed: false
     readonly property bool busy: writer.running
-    readonly property string ipc: "qs -c angelos ipc call angelos "
+    readonly property string ipc: "angelos ipc call angelos "
 
     function refresh() {
         if (!reader.running)
@@ -335,7 +335,7 @@ Singleton {
         const name = a[0] || "";
         if (name === "spawn-sh" || name === "spawn") {
             const cmd = name === "spawn-sh" ? a[1] || "" : a.slice(1).join(" ");
-            const m = cmd.match(/(?:qs -c angelos ipc call angelos|angelos) (\S+)(.*)$/);
+            const m = cmd.match(/(?:(?:qs -c angelos|angelos) ipc call angelos|angelos) (\S+)(.*)$/);
             if (m) {
                 const call = (m[1] + m[2]).trim();
                 const known = angelosActions.find(x => x.call === call || x.call.split(" ")[0] === m[1] && !x.call.includes(" "));

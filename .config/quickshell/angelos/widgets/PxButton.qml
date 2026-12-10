@@ -23,12 +23,13 @@ Item {
     property bool barInk: false
     // no face of its own at all (its host draws one: the taskbar's Win10-like buttons)
     property bool bare: false
+    property bool flatChrome: false
     // the face while pressed or on (classic skin): unset = the accent-tinted one; the Start
     // button sets a darker face so its accent-coloured logo still reads when it is pushed in
     property color downColor: "transparent"
     // the accent it uses (default the theme's; the Halo passes the playing song's)
     property color tint: Theme.accent
-    readonly property string settingsSkin: root.hell ? "classic" : Theme.settingsSkinFor(root.parent)
+    readonly property string settingsSkin: root.flatChrome ? "classic" : root.hell ? "classic" : Theme.settingsSkinFor(root.parent)
     // the Golden Gate skin's System Settings: a Mac push button (white, a hairline, the accent when
     // it is the default or picked), line icons where angelOS's pixel ones have a match
     readonly property bool mac: settingsSkin === "goldengate" && !root.barInk
@@ -42,6 +43,7 @@ Item {
     property alias hovered: mouse.containsMouse
     property alias pressed: mouse.pressed
     readonly property bool down: mouse.pressed || checked
+    property int clickModifiers: 0
     signal clicked
     signal rightClicked
     signal middleClicked
@@ -52,7 +54,18 @@ Item {
     Accessible.checkable: checkable
     Accessible.checked: checked
     Accessible.focusable: true
-    Accessible.onPressAction: {
+    activeFocusOnTab: flatChrome
+    Accessible.onPressAction: activate()
+    Keys.enabled: activeFocusOnTab
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+            if (!e.isAutoRepeat)
+                activate();
+            e.accepted = true;
+        }
+    }
+    function activate(modifiers) {
+        clickModifiers = modifiers || 0;
         if (!enabled)
             return;
         if (checkable)
@@ -68,15 +81,28 @@ Item {
     implicitWidth: row.implicitWidth + pads
     implicitHeight: mac ? Math.max(row.implicitHeight + GoldenGate.px(10), GoldenGate.px(compact ? 24 : 28)) : Math.max(row.implicitHeight + Theme.u * (compact ? 5 : 8), Theme.u * (compact ? 11 : 15))
     opacity: enabled ? 1 : 0.45
+    Rectangle {
+        anchors.fill: parent
+        z: 1
+        visible: root.activeFocusOnTab && root.activeFocus
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
+    }
 
     Rectangle {
         anchors.fill: parent
         visible: root.barInk && (mouse.containsMouse || root.checked)
         color: root.checked ? Theme.hellBarActive : Theme.hellBarHover
     }
+    Rectangle {
+        anchors.fill: parent
+        visible: root.flatChrome && !root.bare
+        color: root.checked ? Theme.mix(Theme.face, root.tint, 0.26) : root.pressed || root.hovered ? Theme.mix(Theme.face, Theme.text, root.pressed ? 0.18 : 0.10) : "transparent"
+    }
     PxBox {
         anchors.fill: parent
-        visible: !root.barInk && !root.bare && root.settingsSkin === "classic" && (!root.flat || mouse.containsMouse || root.checked)
+        visible: !root.flatChrome && !root.barInk && !root.bare && root.settingsSkin === "classic" && (!root.flat || mouse.containsMouse || root.checked)
         sunken: root.down
         hell: root.hell
         // the light theme: a raised button stands on a one-pixel ink shadow, a pressed one sits on the paper
@@ -138,8 +164,8 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: root.down && !root.barInk && !root.mac ? Theme.u : 0
-        anchors.verticalCenterOffset: root.down && !root.barInk && !root.mac ? Theme.u : 0
+        anchors.horizontalCenterOffset: root.down && !root.flatChrome && !root.barInk && !root.mac ? Theme.u : 0
+        anchors.verticalCenterOffset: root.down && !root.flatChrome && !root.barInk && !root.mac ? Theme.u : 0
         spacing: root.mac ? GoldenGate.px(6) : Theme.u * 3
 
         MacIcon {
@@ -157,7 +183,12 @@ Item {
             name: root.icon || "heart"
             pixel: root.iconPixel
             anchors.verticalCenter: parent.verticalCenter
-            ink: root.barInk ? (root.checked ? Theme.hellAccent : Theme.hellBarIcon) : root.hell ? Theme.hellText : root.p5 ? (root.checked || root.danger ? Theme.p5Paper : Theme.p5Black) : root.settingsSkin !== "classic" ? (root.accent || root.checked ? Theme.selectText : Theme.text) : root.accent ? Theme.selectText : (Theme.dark ? Theme.text : Theme.edge)
+            ink: root.barInk ? (root.checked ? Theme.hellAccent : Theme.hellBarIcon)
+                : root.hell ? Theme.hellText
+                : root.p5 ? (root.checked || root.danger ? Theme.p5Paper : Theme.p5Black)
+                : root.settingsSkin !== "classic" ? (root.accent || root.checked ? Theme.selectText : Theme.text)
+                : root.accent ? Theme.selectText
+                : Theme.dark || (Theme.desktop10 && root.flatChrome) ? Theme.text : Theme.edge
             bad: root.barInk ? Theme.hellAccent : Theme.danger
             // the hell bar: the outline only, fills dropped (one weight for every icon)
             palette: root.barInk ? ({
@@ -180,6 +211,13 @@ Item {
         }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 2
+        visible: root.flatChrome && root.activeFocus
+        color: "transparent"
+        border.color: root.tint
+    }
     MouseArea {
         id: mouse
         anchors.fill: parent
@@ -196,9 +234,7 @@ Item {
                 root.middleClicked();
                 return;
             }
-            if (root.checkable)
-                root.checked = !root.checked;
-            root.clicked();
+            root.activate(e.modifiers);
         }
     }
 }

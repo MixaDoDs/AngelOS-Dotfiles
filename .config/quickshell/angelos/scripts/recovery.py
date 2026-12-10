@@ -43,6 +43,7 @@ KEEP = [
     CONFIG / "niri/cfg/keybinds-common.kdl",
     CONFIG / "niri/cfg/keybinds-pixel.kdl",
     CONFIG / "niri/cfg/keybinds-macos.kdl",
+    CONFIG / "niri/cfg/keybinds-desktop10.kdl",
 ]
 SHELL = Path(__file__).resolve().parents[1]
 

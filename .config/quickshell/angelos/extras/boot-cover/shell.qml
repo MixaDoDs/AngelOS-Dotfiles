@@ -4,7 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "HaloCat.js" as Cat
 
-// The cover while the shell comes up (`angelos cover`, run by the service's ExecStartPre: a
+// The cover while the shell comes up (`angelos cover`, launched by the service: a
 // restart, a crash, the login): the desktop half-built — no bar, bare wallpaper, windows popping
 // in — is never seen, on the stream either. A quickshell of its own, small and quick to start;
 // `angelos cover` runs it from a copy in the runtime dir with the Halo's RunCat cat
@@ -16,6 +16,8 @@ ShellRoot {
     id: root
 
     property var look: ({})
+    property var message: ({})
+    property bool ready: false
     property bool leaving: false
     readonly property color bg: look.bg || "#17111f"
     readonly property color ink: look.text || "#f1e6ff"
@@ -32,11 +34,38 @@ ShellRoot {
         }
     }
     FileView {
-        path: Quickshell.env("ANGELOS_COVER_READY") || ""
+        path: Quickshell.env("ANGELOS_COVER_MESSAGE") || ""
+        blockLoading: true
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.leave()
+        onLoaded: {
+            try {
+                const next = JSON.parse(text());
+                if (next.recovery && root.leaving && !root.message.recovery) {
+                    bye.stop();
+                    root.leaving = false;
+                }
+                root.message = next;
+            } catch (e) {}
+        }
+    }
+    FileView {
+        path: Quickshell.env("ANGELOS_COVER_READY") || ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: {
+            root.ready = false;
+            readTime.stop();
+            reload();
+        }
+        onLoaded: {
+            root.ready = true;
+            if (root.message.recovery)
+                readTime.restart();
+            else
+                root.leave();
+        }
     }
     function leave() {
         if (!leaving) {
@@ -50,13 +79,21 @@ ShellRoot {
         onTriggered: root.leave()
     }
     Timer {
+        id: readTime
+        interval: 3800
+        onTriggered: root.leave()
+    }
+    Timer {
         id: bye
         interval: 320
         onTriggered: Qt.quit()
     }
 
     Variants {
-        model: Quickshell.screens
+        model: {
+            const names = (Quickshell.env("ANGELOS_SCREENS") || "").split(",").filter(Boolean);
+            return names.length ? Quickshell.screens.filter(screen => names.includes(screen.name)) : Quickshell.screens;
+        }
         PanelWindow {
             id: win
             required property var modelData
@@ -108,7 +145,7 @@ ShellRoot {
                     Timer {
                         interval: 90
                         repeat: true
-                        running: true
+                        running: !root.leaving && !root.message.recovery
                         onTriggered: cat.frame++
                     }
                 }
@@ -133,18 +170,38 @@ ShellRoot {
                     Timer {
                         interval: 140
                         repeat: true
-                        running: true
+                        running: !root.leaving && !root.message.recovery
                         onTriggered: ground.shift = (ground.shift + 2) % 3
                     }
                 }
-                Text {
+                Column {
                     anchors.top: ground.bottom
                     anchors.topMargin: cat.px * 4
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: root.ink
-                    font.family: root.look.font || "monospace"
-                    font.pixelSize: Math.max(12, cat.px * 4)
-                    text: root.look.label || "angelOS…"
+                    width: Math.min(face.width - 32, 720)
+                    spacing: cat.px * 2
+                    Text {
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        color: root.ink
+                        font.family: root.look.font || "monospace"
+                        font.pixelSize: Math.max(13, cat.px * 4)
+                        text: root.message.label || root.look.label || "angelOS…"
+                    }
+                    Text {
+                        width: parent.width
+                        visible: !!text
+                        textFormat: Text.PlainText
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        color: root.ink
+                        opacity: 0.88
+                        font.family: root.look.font || "monospace"
+                        font.pixelSize: Math.max(12, cat.px * 3)
+                        text: (root.ready ? root.message.readyDetail : root.message.detail) || ""
+                    }
                 }
                 MouseArea {
                     anchors.fill: parent

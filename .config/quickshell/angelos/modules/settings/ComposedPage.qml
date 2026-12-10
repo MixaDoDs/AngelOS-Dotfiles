@@ -19,7 +19,7 @@ PxPage {
     property string pageKey: ""
     readonly property var entry: SettingsTree.page(pageKey)
     readonly property var parts: SettingsTree.partsOf(pageKey, "top")
-    readonly property var moreParts: SettingsTree.partsOf(pageKey, "more")
+    readonly property var moreParts: desktop10Settings && pageKey === "taskbar" ? [] : SettingsTree.partsOf(pageKey, "more")
     readonly property bool hasMore: moreParts.length > 0
     readonly property bool moreOpen: hasMore && !!SettingsTree.moreOpen[pageKey]
     readonly property bool moreHasNew: hasMore && SettingsNews.moreNew(pageKey)
@@ -61,7 +61,7 @@ PxPage {
 
     // a live preview of what the page sets, playing its current value
     Loader {
-        active: !!root.entry && !!root.entry.preview && root.focusGroup === ""
+        active: !!root.entry && !!root.entry.preview && root.focusGroup === "" && !(root.desktop10Settings && (root.pageKey === "taskbar" || root.pageKey === "start"))
         visible: active
         width: parent.width
         sourceComponent: PxPreview {
@@ -108,7 +108,7 @@ PxPage {
             model: root.linkTargets
             PxButton {
                 required property var modelData
-                maxWidth: parent.width
+                maxWidth: parent ? parent.width : 0
                 compact: true
                 icon: modelData.icon
                 text: modelData.label + " ›"

@@ -79,6 +79,12 @@ CATALOG = [
      "url": "https://github.com/ful1e5/apple_cursor/releases/download/v2.0.1/macOS.tar.xz",
      "sha256": "9c6e5e13b068ce51a9e90a9abd6ce232ec7d25d4ceb05aa8ac76efbb99c76762",
      "subdir": "macOS"},  # the archive holds macOS-White too
+    # Desktop 10's arrow (Cursors.d10Arrow): Windows 10/11's white arrow and hands, redrawn as SVG
+    # (not Microsoft's files)
+    {"id": "windows", "theme": "We10XOS", "name": "Windows 10/11",
+     "about": "Windows-like white arrow and hands, HiDPI sizes", "license": "GPL-3.0 (yeyushengfan258/We10XOS-cursors)",
+     "url": "https://codeload.github.com/yeyushengfan258/We10XOS-cursors/tar.gz/b971891cc016ba780af791ac9872a15406695ad8",
+     "sha256": "9a105ab2a2811527692e0892c0747084d31ca882cc9ff8a64d40d53aa067a0ba"},
     {"id": "pixel-linux", "theme": "Pixel-Linux-Cursor", "name": "Pixel Linux",
      "about": "black-and-white pixel set with a skull", "license": "BSD-3-Clause (da0ab/Pixel-Linux-Cursor)",
      "url": "https://codeload.github.com/da0ab/Pixel-Linux-Cursor/tar.gz/fdef33f8c87bff22812048c6060d6f36a12f1aaa",

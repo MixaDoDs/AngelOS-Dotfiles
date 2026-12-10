@@ -180,7 +180,8 @@ def group(procs, wins, sat):
         if not unit:
             continue
         a = apps.setdefault(unit, {"key": unit, "name": w["app"], "units": set(), "pids": set(), "seen": False,
-                                   "main": set()})
+                                   "main": set(), "app_ids": set()})
+        a["app_ids"].add(w["app"])
         a["seen"] |= w["seen"]
         a["main"].add(w["pid"])
         for p in tree(w["pid"]):
@@ -194,6 +195,7 @@ def group(procs, wins, sat):
                 m["units"] |= a["units"]
                 m["seen"] |= a["seen"]
                 m["main"] |= a["main"]
+                m["app_ids"] |= a["app_ids"]
                 break
         else:
             merged.append(a)
@@ -270,6 +272,7 @@ class Sleeper:
         self.asleep = {}          # key → {"how", "units", "name", "since", "exes"}
         self.hidden = {}          # key → since when out of sight
         self.cpu = {}             # key → [(t, usec)]
+        self.background_apps = set()
         self.clip_pid = None      # the focused window's pid when the clipboard last changed
         self.cast_windows = set()  # windows still in use through a capture, including live desktop clips
         self.recover()
@@ -310,6 +313,17 @@ class Sleeper:
         for k in list(self.asleep):
             self.wake(k)
 
+    def keeps_running(self, app):
+        return bool(self.background_apps & app.get("app_ids", {app.get("name", "")}))
+
+    def set_background_apps(self, apps):
+        if not isinstance(apps, list) or not all(isinstance(app, str) for app in apps):
+            return
+        self.background_apps = set(apps)
+        for key, app in list(self.asleep.items()):
+            if self.keeps_running(app):
+                self.wake(key)
+
     def quick(self):
         """a niri event: wake what is seen again — niri's lists only, no /proc walk"""
         wins = niri_state(self.cast_windows)
@@ -330,6 +344,11 @@ class Sleeper:
         now = time.monotonic()
         snd = sounding()
         for key, app in apps.items():
+            if self.keeps_running(app):
+                self.hidden.pop(key, None)
+                if key in self.asleep:
+                    self.wake(key)
+                continue
             k = kind(app, self.never, self.nap)
             if k == "never":
                 continue
@@ -351,7 +370,7 @@ class Sleeper:
             elif d == "sleep" and key not in self.asleep:
                 put_to_sleep(app["units"], k)
                 exes = {os.path.realpath(f"/proc/{p}/exe") for p in app["main"] if os.path.exists(f"/proc/{p}/exe")}
-                self.asleep[key] = {"how": k, "units": app["units"], "name": app["name"], "main": set(app["main"]),
+                self.asleep[key] = {"how": k, "units": app["units"], "name": app["name"], "app_ids": app.get("app_ids", {app["name"]}), "main": set(app["main"]),
                                     # an interpreter starts all the time: not a sign of this program
                                     "exes": {e for e in exes if not os.path.basename(e).startswith(INTERPRETERS)}}
                 log(k, app["name"], f"(out of sight {int((now - self.hidden[key]) / 60)} min)")
@@ -408,6 +427,19 @@ def self_test():
     assert kind(by["kitty"], NEVER, NAP) == "never"
     assert kind(by["discord"], NEVER, NAP) == "nap"
     assert kind(by["helium"], NEVER, NAP) == "sleep"
+    sleeper = Sleeper.__new__(Sleeper)
+    sleeper.asleep = {}
+    sleeper.hidden = {}
+    sleeper.set_background_apps(["helium"])
+    assert sleeper.keeps_running(by["helium"])
+    assert not sleeper.keeps_running(by["gedit"])
+    sleeper.set_background_apps(["heli"])
+    assert not sleeper.keeps_running(by["helium"]), "exact app ids, not prefixes"
+    sleeper.asleep = {"browser": {"app_ids": {"helium"}}}
+    woke = []
+    sleeper.wake = lambda key: woke.append(key)
+    sleeper.set_background_apps(["helium"])
+    assert woke == ["browser"], "selecting an already sleeping app wakes it"
     a = by["helium"]
     assert decide(a, 16 * 60, 0.01, False, 15 * 60) == "sleep"
     assert decide(a, 14 * 60, 0.01, False, 15 * 60) == "stay"
@@ -439,6 +471,7 @@ def main():
     nap = NAP | {x.strip().lower() for x in opt("--nap", "").split(",") if x.strip()}
     never = NEVER | {x.strip().lower() for x in opt("--never", "").split(",") if x.strip()}
     s = Sleeper(after, nap, never)
+    s.set_background_apps(json.loads(opt("--background-apps", "[]")))
 
     def bye(*_):
         s.wake_all()
@@ -484,8 +517,14 @@ def main():
                     break                        # the shell went away
                 pending += chunk
                 *lines, pending = pending.split(b"\n")
-                if b"wake" in (x.strip() for x in lines):
-                    s.wake_all()
+                for line in lines:
+                    if line.strip() == b"wake":
+                        s.wake_all()
+                    else:
+                        try:
+                            s.set_background_apps(json.loads(line)["background_apps"])
+                        except (ValueError, KeyError, TypeError):
+                            pass
             if ev in r:
                 chunk = os.read(ev, 65536)
                 if not chunk:

@@ -25,6 +25,26 @@ Item {
     Accessible.description: currentLabel
     Accessible.focusable: true
     Accessible.onPressAction: popup.opened ? popup.close() : popup.open()
+    Keys.enabled: activeFocusOnTab
+    Keys.onReturnPressed: popup.open()
+    Keys.onEnterPressed: popup.open()
+    Keys.onSpacePressed: popup.open()
+
+    function choose(picked) {
+        // Keep the owner's binding when it accepts the value (issue #15).
+        activated(picked);
+        if (currentValue !== picked)
+            currentValue = picked;
+        popup.close();
+    }
+    Rectangle {
+        anchors.fill: parent
+        z: 1
+        visible: root.activeFocusOnTab && root.activeFocus
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
+    }
 
     readonly property var items: (model || []).map(m => typeof m === "object" ? m : {
                 label: String(m),
@@ -125,6 +145,10 @@ Item {
         modal: false
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onOpened: if (root.activeFocusOnTab) {
+            list.currentIndex = Math.max(0, root.currentIndex);
+            list.forceActiveFocus();
+        }
 
         background: Item {
             PxBox {
@@ -144,6 +168,21 @@ Item {
             id: list
             clip: true
             model: root.items
+            keyNavigationEnabled: root.activeFocusOnTab
+            Keys.enabled: root.activeFocusOnTab
+            Keys.onReturnPressed: chooseCurrent()
+            Keys.onEnterPressed: chooseCurrent()
+            Keys.onSpacePressed: chooseCurrent()
+            Keys.onEscapePressed: {
+                popup.close();
+                root.forceActiveFocus();
+            }
+            function chooseCurrent() {
+                if (currentIndex >= 0 && currentIndex < count) {
+                    root.choose(root.items[currentIndex].value);
+                    root.forceActiveFocus();
+                }
+            }
             boundsBehavior: Flickable.StopAtBounds
             // a long list scrolls: show that it does
             T.ScrollIndicator.vertical: T.ScrollIndicator {
@@ -159,10 +198,11 @@ Item {
                 id: opt
                 required property var modelData
                 required property int index
+                readonly property bool highlighted: optMouse.containsMouse || (list.activeFocus && root.activeFocusOnTab && list.currentIndex === index)
                 width: list.width
                 height: Theme.sizeBody + Theme.u * 7
                 radius: root.mac ? GoldenGate.px(6) : 0
-                color: optMouse.containsMouse ? (root.mac ? GoldenGate.accent : Theme.select) : index === root.currentIndex && !root.mac ? Theme.toneOf(root.settingsSkin, "faceAlt") : "transparent"
+                color: highlighted ? (root.mac ? GoldenGate.accent : Theme.select) : index === root.currentIndex && !root.mac ? Theme.toneOf(root.settingsSkin, "faceAlt") : "transparent"
                 Row {
                     anchors.left: parent.left
                     anchors.leftMargin: Theme.u * 4
@@ -175,7 +215,7 @@ Item {
                     }
                     PxText {
                         text: opt.modelData.label
-                        color: optMouse.containsMouse ? Theme.selectText : Theme.toneOf(root.settingsSkin, "text")
+                        color: opt.highlighted ? Theme.selectText : Theme.toneOf(root.settingsSkin, "text")
                     }
                 }
                 MouseArea {
@@ -183,16 +223,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        // the owner's binding (currentValue: Config.x, onActivated: Config.x = v)
-                        // updates it; assigning here first would break that binding and leave a
-                        // stale pick when the value later changes elsewhere (issue #15)
-                        const picked = opt.modelData.value;
-                        root.activated(picked);
-                        if (root.currentValue !== picked)
-                            root.currentValue = picked;
-                        popup.close();
-                    }
+                    onClicked: root.choose(opt.modelData.value)
                 }
             }
         }

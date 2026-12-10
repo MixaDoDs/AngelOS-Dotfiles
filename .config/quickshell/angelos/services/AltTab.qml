@@ -115,6 +115,10 @@ Singleton {
     property string screenName: ""
     readonly property var current: items[index] || null
     property int serial: 0                   // bumps per open (the window restarts its intro)
+    // the cards of apps hidden from the stream (Privacy), where they are on the switcher's screen:
+    // [{x, y, w, h, app}] — AltTabHost covers them in the stream only (angel-niri's cast-only layer)
+    property var castCovers: []
+    property bool castReady: false           // the covers are up: the private pictures may show
 
     function step(dir) {
         if (!ours || Shell.locked || Shell.setupLocked)
@@ -273,6 +277,19 @@ Singleton {
     }
     function cancel() {
         close();
+    }
+    // Delete on the pick, or a card's ×: the window closes, the switcher stays on the rest
+    function closeItem(id) {
+        if (mode !== "windows")
+            return;
+        Niri.closeWindow(id);
+        const rest = items.filter(w => w.id !== id);
+        if (!rest.length) {
+            cancel();
+            return;
+        }
+        items = rest;
+        index = Math.min(index, rest.length - 1);
     }
     function close() {
         active = false;

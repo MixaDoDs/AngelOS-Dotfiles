@@ -9,6 +9,7 @@ every render: templates.json entry "golden-gate"; on while the palette says skin
   goldengate.py wallpapers       draw the skin's two wallpapers (light, dark) if they are missing
                                  and print where they are, as JSON
   goldengate.py status           JSON: on or off, what was there before
+  goldengate.py off              off now, whatever the palette says (desktop10-icons.py)
 
 What was set before is kept once in ~/.local/state/angelos/goldengate-before.json and put back
 when the skin goes (or the demon takes over: hell has its own look). A font or icon theme that
@@ -189,6 +190,9 @@ def main():
         return 2
     if args[0] == "wallpapers":
         wallpapers()
+        return 0
+    if args[0] == "off":  # desktop10-icons.py, on the way from this skin straight to Desktop 10
+        off()
         return 0
     if args[0] == "status":
         print(json.dumps({"on": STATE.exists(), "before": json.loads(STATE.read_text()) if STATE.exists() else None}))

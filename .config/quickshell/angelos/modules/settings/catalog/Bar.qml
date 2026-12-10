@@ -21,7 +21,8 @@ CatPage {
         // like Windows 10: the taskbar on any edge; on the left or the right it stands upright
         CatChoice {
             label: I18n.t("Положение на экране", "Position on screen")
-            hint: BarLayout.vertical ? I18n.t("сбоку панель стоит столбиком: «Пуск», столы и окна сверху, трей и часы снизу; меню открываются вбок, лирика сбоку не помещается", "On a side the bar stands upright: Start, workspaces and windows at the top, the tray and the clock at the bottom; menus open sideways, the lyrics don't fit there") : I18n.t("у какого края экрана панель, как в Windows 10", "Which screen edge the bar sits on, like Windows 10")
+            hint: Theme.desktop10 ? I18n.t("У какого края закреплена панель.", "The screen edge where the taskbar sits.")
+                : BarLayout.vertical ? I18n.t("сбоку панель стоит столбиком: «Пуск», столы и окна сверху, трей и часы снизу; меню открываются вбок, лирика сбоку не помещается", "On a side the bar stands upright: Start, workspaces and windows at the top, the tray and the clock at the bottom; menus open sideways, the lyrics don't fit there") : I18n.t("у какого края экрана панель, как в Windows 10", "Which screen edge the bar sits on, like Windows 10")
             model: [
                 {
                     "label": I18n.t("Снизу", "Bottom"),
@@ -40,8 +41,13 @@ CatPage {
                     "value": "right"
                 }
             ]
-            currentValue: Config.bar.edge || "bottom"
-            onActivated: v => Config.bar.edge = v
+            currentValue: BarLayout.edge
+            onActivated: v => {
+                if (Theme.desktop10)
+                    Config.desktop10Appearance.barEdge = v;
+                else
+                    Config.bar.edge = v;
+            }
         }
         CatToggle {
             label: I18n.t("Автоскрытие", "Auto-hide")
@@ -62,6 +68,7 @@ CatPage {
             onMoved: v => Config.bar.autoHideMs = Math.round(v)
         }
         CatChoice {
+            present: !Theme.desktop10
             label: I18n.t("Кнопки на панели", "Taskbar alignment")
             hint: Config.bar.taskbarAlign === "center" ? I18n.t("как в Windows 11: «Пуск» и окна посередине, лирика — слева; меню выезжает снизу", "Like Windows 11: Start and windows in the middle, lyrics on the left; the menu slides up") : I18n.t("«Пуск» и окна у левого края", "Start and windows at the left edge")
             model: [
@@ -78,8 +85,97 @@ CatPage {
             onActivated: v => Config.bar.taskbarAlign = v
         }
     }
+    // ---- Desktop 10: Personalization → Taskbar, as Windows 10's ----
+    CatGroup {
+        name: "d10-taskbar"
+        present: Theme.desktop10
+        title: I18n.t("Кнопки и поиск", "Buttons and search")
+        CatToggle {
+            label: I18n.t("Использовать маленькие кнопки панели задач", "Use small taskbar buttons")
+            checked: Config.desktop10Appearance.smallButtons
+            onToggled: c => Config.desktop10Appearance.smallButtons = c
+        }
+        CatChoice {
+            label: I18n.t("Поиск на панели задач", "Search on the taskbar")
+            hint: I18n.t("Поле или значок открывают поиск; начать печатать можно и в открытом «Пуске».", "The box or the icon opens the search; typing in an open Start does too.")
+            model: [
+                { "label": I18n.t("Показать поле поиска", "Show search box"), "value": "box" },
+                { "label": I18n.t("Показать значок поиска", "Show search icon"), "value": "icon" },
+                { "label": I18n.t("Скрыто", "Hidden"), "value": "hidden" }
+            ]
+            currentValue: Config.desktop10Appearance.search
+            onActivated: v => Config.desktop10Appearance.search = v
+        }
+        CatToggle {
+            label: I18n.t("Показать кнопку «Представление задач»", "Show Task View button")
+            checked: Config.desktop10Appearance.taskView
+            onToggled: c => Config.desktop10Appearance.taskView = c
+        }
+        CatToggle {
+            label: I18n.t("Показать панель задач на всех дисплеях", "Show taskbar on all displays")
+            hint: I18n.t("Выключено — панель только на главном экране.", "Off: the taskbar is only on the main screen.")
+            checked: Config.desktop10Appearance.taskbarAllDisplays
+            onToggled: c => Config.desktop10Appearance.taskbarAllDisplays = c
+        }
+    }
+    CatGroup {
+        name: "d10-tray"
+        present: Theme.desktop10
+        title: I18n.t("Область уведомлений", "Notification area")
+        CatToggle {
+            label: I18n.t("Всегда отображать все значки в области уведомлений", "Always show all icons in the notification area")
+            checked: Config.desktop10Appearance.trayShowAll
+            onToggled: c => Config.desktop10Appearance.trayShowAll = c
+        }
+        CatNote {
+            present: Desktop10Tray.items.length > 0
+            dim: true
+            text: I18n.t("Выберите значки, отображаемые на панели задач; остальные — под стрелкой «^». Значок можно и перетащить между панелью и «^» или выбрать в его меню правой кнопки.", "Select which icons appear on the taskbar; the rest wait under «^». An icon can also be dragged between the taskbar and «^», or moved from its right-click menu.")
+        }
+        CatNote {
+            present: Desktop10Tray.items.length === 0
+            dim: true
+            text: I18n.t("Сейчас ни одно приложение не держит значок в трее.", "No app has a tray icon right now.")
+        }
+        CatRepeat {
+            model: Desktop10Tray.items
+            delegate: Component {
+                CatToggle {
+                    required property var modelData
+                    label: modelData.tooltipTitle || modelData.title || modelData.id
+                    enabled: !Config.desktop10Appearance.trayShowAll
+                    checked: Desktop10Tray.onTaskbar(modelData)
+                    onToggled: c => Desktop10Tray.setOnTaskbar(modelData, c)
+                }
+            }
+        }
+    }
+    CatGroup {
+        name: "d10-system"
+        present: Theme.desktop10
+        title: I18n.t("Включение и выключение системных значков", "Turn system icons on or off")
+        CatRepeat {
+            model: [
+                { "id": "clock", "label": I18n.t("Часы", "Clock") },
+                { "id": "volume", "label": I18n.t("Громкость", "Volume") },
+                { "id": "network", "label": I18n.t("Сеть", "Network") },
+                { "id": "power", "label": I18n.t("Питание", "Power") },
+                { "id": "layout", "label": I18n.t("Индикатор ввода", "Input Indicator") },
+                { "id": "actions", "label": I18n.t("Центр уведомлений", "Action Center") }
+            ]
+            delegate: Component {
+                CatToggle {
+                    required property var modelData
+                    label: modelData.label
+                    checked: Desktop10Tray.systemOn(modelData.id)
+                    onToggled: c => Desktop10Tray.setSystem(modelData.id, c)
+                }
+            }
+        }
+    }
     CatGroup {
         name: "taskbar-windows"
+        present: !Theme.desktop10
         title: I18n.t("Окна и столы на панели", "Windows and desks on the taskbar")
         icon: "window"
         CatToggle {
@@ -190,10 +286,11 @@ CatPage {
     }
     CatGroup {
         name: "contents"
-        title: I18n.t("Часы и плеер", "Clock and player")
+        title: Theme.desktop10 ? I18n.t("Часы", "Clock") : I18n.t("Часы и плеер", "Clock and player")
         advanced: true
         icon: "layers"
         CatToggle {
+            present: !Theme.desktop10
             label: I18n.t("Мини-плеер", "Mini player")
             checked: Config.bar.showMedia
             onToggled: c => Config.bar.showMedia = c
@@ -223,9 +320,16 @@ CatPage {
             checked: Config.bar.showSeconds
             onToggled: c => Config.bar.showSeconds = c
         }
+        CatToggle {
+            present: Theme.desktop10
+            label: I18n.t("Дата под временем", "Date under the time")
+            checked: Config.desktop10Appearance.clockDate
+            onToggled: c => Config.desktop10Appearance.clockDate = c
+        }
     }
     CatGroup {
         name: "taskbar-buttons"
+        present: !Theme.desktop10
         title: I18n.t("Кнопки окон", "Window buttons")
         icon: "window"
         CatToggle {
@@ -242,6 +346,7 @@ CatPage {
     }
     CatGroup {
         name: "taskbar-other"
+        present: !Theme.desktop10
         title: I18n.t("Другое", "Other")
         icon: "gear"
         CatToggle {
@@ -253,6 +358,7 @@ CatPage {
     }
     CatGroup {
         name: "layout"
+        present: !Theme.desktop10
         title: I18n.t("Раскладка", "Layout")
         advanced: true
         icon: "layers"
@@ -296,6 +402,7 @@ CatPage {
         advanced: true
         icon: "palette"
         CatChoice {
+            present: !Theme.desktop10
             label: I18n.t("Цвет иконок в трее", "Tray icon colors")
             hint: I18n.t("перекрасить под тему, чтобы не было радуги", "Use the current theme for a consistent tray")
             model: [
@@ -345,6 +452,7 @@ CatPage {
             onActivated: v => Config.bar.trayDensity = v
         }
         CatChoice {
+            present: !Theme.desktop10
             label: I18n.t("Правая часть панели", "Right side of the bar")
             hint: ({
                     "compact": I18n.t("значки вплотную, кнопки уже — больше места окнам и лирике", "icons packed close, narrower buttons — more room for windows and lyrics"),
@@ -369,6 +477,7 @@ CatPage {
             onActivated: v => Config.bar.rightDensity = v
         }
         CatToggle {
+            present: !Theme.desktop10
             label: I18n.t("Красить и кнопки окон", "Tint window icons")
             hint: I18n.t("активное окно остаётся в своих цветах", "The focused window keeps its original colors")
             checked: Config.bar.tintTasks
@@ -377,6 +486,7 @@ CatPage {
     }
     CatGroup {
         name: "sidebar-experimental"
+        present: !Theme.desktop10
         title: I18n.t("Боковая панель · эксперимент", "Sidebar · experiment")
         advanced: true
         icon: "layers"
@@ -483,18 +593,61 @@ CatPage {
             }
         }
     }
+    // ---- Desktop 10: Personalization → Start, as Windows 10's ----
+    CatGroup {
+        name: "d10-start"
+        present: Theme.desktop10
+        title: I18n.t("Пуск", "Start")
+        CatToggle {
+            label: I18n.t("Показать список приложений в меню «Пуск»", "Show app list in Start menu")
+            checked: Config.desktop10Appearance.startAppList
+            onToggled: c => Config.desktop10Appearance.startAppList = c
+        }
+        CatNote {
+            dim: true
+            text: I18n.t("Размер меняется перетаскиванием верхнего и правого края «Пуска». Нажмите на букву в списке, чтобы перейти к другой букве; начните печатать — откроется поиск.", "Drag Start's top or right edge to resize it. Click a letter in the list to jump to another; start typing to search.")
+        }
+    }
+    CatGroup {
+        name: "d10-start-folders"
+        present: Theme.desktop10
+        title: I18n.t("Папки в меню «Пуск»", "Folders on Start")
+        CatRepeat {
+            model: [
+                { "id": "explorer", "label": I18n.t("Проводник", "File Explorer") },
+                { "id": "settings", "label": I18n.t("Параметры", "Settings") },
+                { "id": "documents", "label": I18n.t("Документы", "Documents") },
+                { "id": "downloads", "label": I18n.t("Загрузки", "Downloads") },
+                { "id": "music", "label": I18n.t("Музыка", "Music") },
+                { "id": "pictures", "label": I18n.t("Изображения", "Pictures") },
+                { "id": "videos", "label": I18n.t("Видео", "Videos") }
+            ]
+            delegate: Component {
+                CatToggle {
+                    required property var modelData
+                    label: modelData.label
+                    checked: (Config.desktop10Appearance.startFolders || []).includes(modelData.id)
+                    onToggled: c => {
+                        const order = ["explorer", "documents", "downloads", "music", "pictures", "videos", "settings"];
+                        const now = (Config.desktop10Appearance.startFolders || []).filter(id => id !== modelData.id).concat(c ? [modelData.id] : []);
+                        Config.desktop10Appearance.startFolders = order.filter(id => now.includes(id));
+                    }
+                }
+            }
+        }
+    }
     CatGroup {
         name: "start-button"
         title: I18n.t("Вид меню", "Menu look")
         icon: "pill"
         CatNote {
-            present: Theme.win10
+            present: Theme.win10 || Theme.desktop10
             dim: true
             text: I18n.t("В скине Win10 «Пуск» — плитки (Оформление → Скин рабочего стола).", "In the Win10 skin Start is the tiles (Appearance → Desktop skin).")
         }
         CatCustom {
             id: startStyleRow
-            present: !Theme.win10
+            present: !Theme.win10 && !Theme.desktop10
             readonly property var styles: [
                 {
                     "label": I18n.t("Классика", "Classic"),

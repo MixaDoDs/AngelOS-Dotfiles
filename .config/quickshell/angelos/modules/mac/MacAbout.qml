@@ -90,7 +90,7 @@ PanelWindow {
                 smooth: true
                 source: {
                     const i = win.app ? String(win.app.icon || win.app.id || "") : "";
-                    return !i ? "" : i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, true) || Quickshell.iconPath("application-x-executable", true);
+                    return !i ? "" : i.startsWith("/") ? "file://" + i : Theme.iconPath(i, true) || Theme.iconPath("application-x-executable", true);
                 }
             }
             Item {

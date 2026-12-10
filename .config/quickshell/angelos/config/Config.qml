@@ -21,6 +21,8 @@ Singleton {
     // a second process that only reads the settings (the screenshot overlay's, services/CircleHost):
     // it never writes settings.json, nor repairs or backs it up — the shell does
     readonly property bool readOnly: Quickshell.env("ANGELOS_CONFIG_READONLY") === "1"
+    // KeyProfile sets this after the selector and compositor have accepted the session's skin.
+    property bool desktop10Ready: false
     // settings.json is read and it parsed. One that doesn't parse (cut short by a crash or a
     // power cut: it is written in place) is put right first, see JsonRescue — read as it was
     // it meant "every default", and that was written back a moment later
@@ -52,6 +54,8 @@ Singleton {
     property alias system: adapter.system
     property alias developer: adapter.developer
     property alias settingsUi: adapter.settingsUi
+    property alias desktop10Appearance: adapter.desktop10Appearance
+    property alias desktop10Wall: adapter.desktop10Wall
     property alias y2k: adapter.y2k
     property alias cursor: adapter.cursor
     property alias updates: adapter.updates
@@ -126,7 +130,7 @@ Singleton {
     // ---- Undo (Settings → "Undo"): every save remembers what the user changed ----
     // Each step is [{path, old, new}]; bookkeeping the shell does by itself
     // (counters, the angel's state, update checks) is never a step.
-    readonly property var sections: ["appearance", "bar", "wallpaper", "workspaces", "alttab", "lyrics", "setup", "notifications", "osd", "audio", "launcher", "voxtype", "desktop", "lock", "idle", "sidebar", "phone", "capture", "plugins", "dotfiles", "system", "developer", "settingsUi", "y2k", "cursor", "updates", "network", "power", "peripherals", "laptop", "gestures", "stream", "lens", "circle", "quickshare", "quicklook", "island", "halo", "decor", "windows", "novel", "game", "gaming", "mac", "recovery", "wellbeing", "vault", "spell", "keycast", "discord", "menus"]
+    readonly property var sections: ["appearance", "bar", "wallpaper", "workspaces", "alttab", "lyrics", "setup", "notifications", "osd", "audio", "launcher", "voxtype", "desktop", "lock", "idle", "sidebar", "phone", "capture", "plugins", "dotfiles", "system", "developer", "settingsUi", "y2k", "cursor", "updates", "network", "power", "peripherals", "laptop", "gestures", "stream", "lens", "circle", "quickshare", "quicklook", "island", "halo", "decor", "windows", "desktop10Appearance", "desktop10Wall", "novel", "game", "gaming", "mac", "recovery", "wellbeing", "vault", "spell", "keycast", "discord", "menus"]
     readonly property var notUndoable: ["mac.wallpaperAccent", "launcher.usage", "settingsUi.usage", "settingsUi.searchHistory", "settingsUi.expert", "settingsUi.skinChosen", "settingsUi.viewPicked", "settingsUi.win11Once", "updates.lastCheck", "updates.available", "updates.paperSeen", "updates.notifiedFor", "dotfiles.adminWarned", "setup.complete", "setup.gameAsked", "setup.keyboardAsked", "lyrics.sourcesVersion", "desktop.initialized", "plugins.data", "plugins.lastCheck", "plugins.notifiedFor", "plugins.storeRetired", "stream.dndSet", "stream.suppressed", "stream.castHinted", "stream.privacySet", "lock.chestNotified", "y2k.helperGreeted", "y2k.character", "y2k.demonSince", "y2k.pleas", "y2k.lastPlea", "y2k.pranks", "y2k.nextPrank", "y2k.seenTips", "y2k.angelSaved", "y2k.raysSeen", "y2k.returns", "cursor.beforeHell", "cursor.beforeHellSize", "cursor.beforeMac", "mac.wallBefore", "wallpaper.themes", "wallpaper.themeOf", "wallpaper.releaseSeen", "recovery.lastPush", "appearance.customAccentHell", "game.enabled", "audio.monoDevice"]
     property var undoStack: []
     readonly property bool canUndo: undoStack.length > 0

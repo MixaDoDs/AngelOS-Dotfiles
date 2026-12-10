@@ -240,6 +240,8 @@ Variants {
                 anchors.fill: parent
                 hoverEnabled: win.sparkles
                 selectionEnabled: !Niri.overviewOpen
+                // any of angelOS's popups (the clock's calendar, a flyout, a menu) holds the pointer grab too
+                menuOpen: menu.visible || menu.reopening || !!PopupManager.active
                 accent: Theme.hell ? Theme.hellAccent : Theme.accent
                 stroke: Math.max(1, Math.round(Theme.u / 2))
                 animate: !Motion.still && StreamMode.effectsOn(win.modelData.name)
@@ -258,6 +260,7 @@ Variants {
                 onMiddleReleased: (x, y) => ring.release(x, y)
                 // Golden Gate: Finder's desktop menu in the skin's glass (MacMenus)
                 onMenu: (x, y) => GoldenGate.on ? MacMenus.openDesktop(win.modelData.name, x, y) : menu.openAt(x, y)
+                onDismissMenu: win.closeDesktopPopups(false)
                 onOtherClicked: m => {
                     // the middle button's ring stays: it closes by itself
                     if (m.button === Qt.MiddleButton)

@@ -15,4 +15,11 @@ Singleton {
     function windowsOn(wsId) {
         return CircleLink.windows;
     }
+    // the shell sends the windows with their layouts already filled in (services/Niri.withLayouts)
+    function withLayouts(list) {
+        return list;
+    }
+    function layoutOf(w) {
+        return w ? w.layout || null : null;
+    }
 }

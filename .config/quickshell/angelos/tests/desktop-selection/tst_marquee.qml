@@ -12,6 +12,7 @@ Item {
         anchors.fill: parent
         accent: "steelblue"
         onMenu: (x, y) => parent.rightClicks++
+        onDismissMenu: menuOpen = false
     }
 
     Item {
@@ -45,6 +46,48 @@ Item {
             mouseClick(selection, 40, 35);
             compare(cleared.count, 1);
             compare(changed.count, 0);
+        }
+
+        function test_rightHeldBlocksDrag() {
+            mousePress(selection, 60, 55, Qt.RightButton);
+            mousePress(selection, 80, 70, Qt.LeftButton);
+            mouseMove(selection, 45, 70);
+            mouseRelease(selection, 45, 70, Qt.RightButton);
+            mouseMove(selection, 120, 70);
+            mouseRelease(selection, 120, 70, Qt.LeftButton);
+            compare(changed.count, 0);
+            compare(cleared.count, 0);
+        }
+
+        function test_rightPressCancelsDrag() {
+            mousePress(selection, 60, 55, Qt.LeftButton);
+            mouseMove(selection, 90, 75);
+            const started = selection.active;
+            mousePress(selection, 90, 75, Qt.RightButton);
+            const cancelled = !selection.active;
+            const updates = changed.count;
+            mouseRelease(selection, 90, 75, Qt.RightButton);
+            mouseMove(selection, 120, 85);
+            mouseRelease(selection, 120, 85, Qt.LeftButton);
+            verify(started);
+            verify(cancelled);
+            compare(changed.count, updates);
+        }
+
+        function test_openMenuConsumesFirstLeftPress() {
+            selection.menuOpen = true;
+            mousePress(selection, 0, 8);
+            const dismissedOnPress = !selection.menuOpen;
+            mouseMove(selection, 120, 80);
+            mouseRelease(selection, 120, 80);
+            selection.menuOpen = false;
+            verify(dismissedOnPress);
+            compare(changed.count, 0);
+
+            mousePress(selection, 80, 60);
+            mouseMove(selection, 120, 80);
+            mouseRelease(selection, 120, 80);
+            compare(changed.signalArguments[0][0], Qt.rect(80, 60, 40, 20));
         }
 
         function test_reverseDrag() {

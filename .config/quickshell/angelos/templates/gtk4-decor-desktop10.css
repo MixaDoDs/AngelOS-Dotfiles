@@ -1,0 +1,85 @@
+/* angelOS Desktop 10 window buttons — GTK 4 / libadwaita, generated
+   (templates/gtk4-decor-desktop10.css). Windows' caption buttons on the trailing side: 46 × 32
+   cells flush with the bar, the glyphs Windows draws (angelos-assets/win-*.svg, in the title's
+   colour, dimmed in an inactive window), a grey wash under the pointer, Windows' red under ×.
+   Every state is spelt out — libadwaita gives the glyph a light circle (15 % on hover, 30 %
+   pressed) with a 200 ms transition and resets `background` on hover/active. */
+windowcontrols {
+    margin: 0;
+    border-spacing: 0;
+}
+windowcontrols > button.close,
+windowcontrols > button.minimize,
+windowcontrols > button.maximize,
+windowcontrols > button.image-button.close,
+windowcontrols > button.image-button.minimize,
+windowcontrols > button.image-button.maximize,
+windowcontrols > button.image-button.close:hover,
+windowcontrols > button.image-button.minimize:hover,
+windowcontrols > button.image-button.maximize:hover,
+windowcontrols > button.image-button.close:active,
+windowcontrols > button.image-button.minimize:active,
+windowcontrols > button.image-button.maximize:active,
+windowcontrols > button.image-button.close:focus-visible,
+windowcontrols > button.image-button.minimize:focus-visible,
+windowcontrols > button.image-button.maximize:focus-visible {
+    min-width: 46px;
+    min-height: 32px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    transition: none;
+    transform: none;
+    filter: none;
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 10px 10px;
+}
+windowcontrols > button.close > image,
+windowcontrols > button.minimize > image,
+windowcontrols > button.maximize > image {
+    opacity: 0;
+    background: none;
+    box-shadow: none;
+}
+windowcontrols > button.close {
+    background-image: url("angelos-assets/win-close.svg");
+}
+windowcontrols > button.maximize {
+    background-image: url("angelos-assets/win-maximize.svg");
+}
+windowcontrols > button.minimize {
+    background-image: url("angelos-assets/win-minimize.svg");
+}
+windowcontrols:backdrop > button.close {
+    background-image: url("angelos-assets/win-close-dim.svg");
+}
+windowcontrols:backdrop > button.maximize {
+    background-image: url("angelos-assets/win-maximize-dim.svg");
+}
+windowcontrols:backdrop > button.minimize {
+    background-image: url("angelos-assets/win-minimize-dim.svg");
+}
+windowcontrols > button.image-button.minimize:hover,
+windowcontrols > button.image-button.maximize:hover {
+    background-color: alpha({{d10TitleText}}, 0.1);
+}
+windowcontrols > button.image-button.minimize:active,
+windowcontrols > button.image-button.maximize:active {
+    background-color: alpha({{d10TitleText}}, 0.2);
+}
+windowcontrols > button.image-button.close:hover {
+    background-color: #c42b1c;
+    background-image: url("angelos-assets/win-close-hover.svg");
+}
+windowcontrols > button.image-button.close:active {
+    background-color: #c84031;
+    background-image: url("angelos-assets/win-close-hover.svg");
+}
+headerbar {
+    min-height: 32px;
+}

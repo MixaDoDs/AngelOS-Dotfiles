@@ -14,7 +14,7 @@ PxMenu {
     id: root
 
     property var radial: null               // RadialMenu of the same screen
-    readonly property bool overlayStyle: DeskMenu.overlay && !!radial
+    readonly property bool overlayStyle: !Theme.desktop10 && DeskMenu.overlay && !!radial
     readonly property real k: ({
             "compact": 0.85,
             "large": 1.25
@@ -34,8 +34,16 @@ PxMenu {
             "win": win,
             "depthThings": own ? depthThings(widgetUid) : []
         });
-        quick = m.quick;
-        items = m.items;
+        if (Theme.desktop10 && !win && !own) {
+            quick = [];
+            items = ["wallpaperPick", "displaySettings", "personalize"].map(id => ({
+                "label": DeskMenu.entry(id).label,
+                "run": () => DeskMenu.run(id, screenName)
+            }));
+        } else {
+            quick = m.quick;
+            items = m.items;
+        }
     }
     function openWidget(uid, x, y) {
         win = null;
@@ -61,7 +69,8 @@ PxMenu {
         const id = w.id;
         const ws = Niri.workspaceById(w.workspace_id);
         quick = [];
-        items = [
+        // Desktop 10: Windows 11's flyout, the layouts alone
+        items = Theme.desktop10 ? [] : [
             {
                 "label": I18n.t("Полный экран", "Full screen"),
                 "icon": "maximize",
@@ -108,6 +117,8 @@ PxMenu {
     kind: win ? "task" : own ? "widget" : "desktop"
     tileScale: k
     title: {
+        if (win && green && Theme.desktop10)
+            return "";
         if (win)
             return Niri.titleOf(win) || win.app_id || "";
         if (!own)
@@ -129,7 +140,7 @@ PxMenu {
             onPicked: root.close()
         },
         PxMenuItem {
-            visible: root.green
+            visible: root.green && !Theme.desktop10
             separator: true
         }
     ]

@@ -11,6 +11,206 @@ CatPage {
     heading: I18n.t("Внешний вид", "Appearance")
     subtitle: I18n.t("Основная тема angelOS и дополнительные светлые и тёмные палитры.", "The original angelOS theme and additional light and dark palettes.")
     Component.onCompleted: BlurConfig.refresh()
+    CatGroup {
+        name: "desktop10"
+        title: I18n.t("Оформление рабочего стола 10", "Desktop 10 appearance")
+        icon: "palette"
+        CatNote {
+            text: I18n.t("В этой теме боковая панель отключена, а игра приостановлена. Прогресс сохранён и продолжится в оригинальной теме angelOS.", "The sidebar is disabled and the game is paused in this theme. Progress is saved and continues in the original angelOS theme.")
+        }
+        CatChoice {
+            label: I18n.t("Цветовой режим", "Colour mode")
+            model: [
+                { label: I18n.t("Светлый", "Light"), value: "light", icon: "sun" },
+                { label: I18n.t("Тёмный", "Dark"), value: "dark", icon: "moon" }
+            ]
+            currentValue: Config.desktop10Appearance.mode
+            onActivated: v => Config.desktop10Appearance.mode = v
+        }
+        CatChoice {
+            label: I18n.t("Шрифт интерфейса", "Interface font")
+            hint: Theme.desktop10HasSegoe ? "" : I18n.t("Segoe UI появится в списке, если он установлен.", "Segoe UI appears here when installed.")
+            model: Theme.desktop10HasSegoe ? [{ label: Theme.macFamilies.includes("Inter") ? "Inter" : "Noto Sans", value: "" }, "Segoe UI"] : [{ label: Theme.macFamilies.includes("Inter") ? "Inter" : "Noto Sans", value: "" }]
+            currentValue: Theme.desktop10HasSegoe ? Config.desktop10Appearance.font : ""
+            onActivated: v => Config.desktop10Appearance.font = v
+        }
+        CatToggle {
+            label: I18n.t("Виджеты на рабочем столе", "Desktop widgets")
+            checked: Config.desktop10Appearance.showWidgets
+            onToggled: c => Config.desktop10Appearance.showWidgets = c
+        }
+    }
+    // Personalization → Colors, as Windows 10's: the accent, see-through surfaces, where the accent shows
+    CatGroup {
+        name: "desktop10-colors"
+        present: Theme.desktop10
+        title: I18n.t("Цвета", "Colours")
+        CatToggle {
+            label: I18n.t("Эффекты прозрачности", "Transparency effects")
+            hint: Config.appearance.blur ? "" : I18n.t("Нужно размытие: «Стекло и детали» → размытие.", "Needs the blur: Glass and details → blur.")
+            checked: Config.desktop10Appearance.transparency
+            onToggled: c => Config.desktop10Appearance.transparency = c
+        }
+        CatCustom {
+            wide: true
+            label: I18n.t("Цвета Windows", "Windows colours")
+            CatBox {
+                Column {
+                    width: parent.width
+                    spacing: 10
+                    PxText {
+                        text: I18n.t("Выберите цвет элементов", "Choose your accent colour")
+                    }
+                    Grid {
+                        id: swatches
+                        columns: 8
+                        spacing: 4
+                        // Windows 10's own accent palette
+                        readonly property var colours: ["#ffb900", "#ff8c00", "#f7630c", "#ca5010", "#da3b01", "#ef6950", "#d13438", "#ff4343",
+                            "#e74856", "#e81123", "#ea005e", "#c30052", "#e3008c", "#bf0077", "#c239b3", "#9a0089",
+                            "#0078d7", "#0063b1", "#8e8cd8", "#6b69d6", "#8764b8", "#744da9", "#b146c2", "#881798",
+                            "#0099bc", "#2d7d9a", "#00b7c3", "#038387", "#00b294", "#018574", "#00cc6a", "#10893e",
+                            "#7a7574", "#5d5a58", "#68768a", "#515c6b", "#567c73", "#486860", "#498205", "#107c10",
+                            "#767676", "#4c4a48", "#69797e", "#4a5459", "#647c64", "#525e54", "#847545", "#7e735f"]
+                        Repeater {
+                            model: swatches.colours
+                            Rectangle {
+                                id: sw
+                                required property string modelData
+                                readonly property bool on: Theme.hex(Theme.desktop10Accent).toLowerCase() === modelData
+                                width: 46
+                                height: 46
+                                color: modelData
+                                border.width: on || swMouse.containsMouse ? 2 : 0
+                                border.color: Theme.text
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: modelData
+                                Accessible.checked: on
+                                PxIcon {
+                                    visible: sw.on
+                                    anchors.centerIn: parent
+                                    name: "check"
+                                    pixel: 2
+                                    ink: Theme.inkOn(sw.modelData)
+                                }
+                                MouseArea {
+                                    id: swMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Config.desktop10Appearance.accent = sw.modelData
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        CatToggle {
+            label: I18n.t("В меню «Пуск», на панели задач и в центре уведомлений", "Start, taskbar, and action center")
+            hint: Theme.dark ? I18n.t("Отображать цвет элементов на этих поверхностях.", "Show the accent colour on these surfaces.") : I18n.t("Доступно в тёмном режиме, как в Windows 10.", "Available in the dark mode, as on Windows 10.")
+            enabled: Theme.dark
+            checked: Config.desktop10Appearance.accentSurfaces
+            onToggled: c => Config.desktop10Appearance.accentSurfaces = c
+        }
+        CatToggle {
+            label: I18n.t("Заголовки окон и границы окон", "Title bars and window borders")
+            hint: I18n.t("Цвет элементов на рамке активного окна; выключено — серая рамка.", "The accent on the active window's frame; off: a grey frame.")
+            checked: Config.desktop10Appearance.accentBorders
+            onToggled: c => Config.desktop10Appearance.accentBorders = c
+        }
+        // the windows' title bars, drawn by angel-niri (WindowConfig.applyStacking)
+        CatChoice {
+            label: I18n.t("Кнопки окна", "Window buttons")
+            hint: I18n.t("Свернуть, развернуть и закрыть в заголовке окна.", "Minimize, maximize and close on the title bar.")
+            model: [
+                { "label": "Windows 10", "value": "win10" },
+                { "label": "Windows 11", "value": "win11" },
+                { "label": "angelOS", "value": "angel" }
+            ]
+            currentValue: Config.desktop10Appearance.titleButtons
+            onActivated: v => Config.desktop10Appearance.titleButtons = v
+        }
+        CatChoice {
+            label: I18n.t("Кнопки окна с края", "Window buttons side")
+            model: [
+                { "label": I18n.t("Справа", "Right"), "value": "right" },
+                { "label": I18n.t("Слева", "Left"), "value": "left" }
+            ]
+            currentValue: Config.desktop10Appearance.buttonsSide
+            onActivated: v => Config.desktop10Appearance.buttonsSide = v
+        }
+        CatChoice {
+            label: I18n.t("Углы окон", "Window corners")
+            hint: I18n.t("Прямые — как в Windows 10, скруглённые — как в Windows 11.", "Square as on Windows 10, rounded as on Windows 11.")
+            model: [
+                { "label": I18n.t("Прямые", "Square"), "value": 0 },
+                { "label": I18n.t("Чуть скруглённые", "Slightly rounded"), "value": 4 },
+                { "label": I18n.t("Скруглённые", "Rounded"), "value": 8 }
+            ]
+            currentValue: Config.desktop10Appearance.corners
+            onActivated: v => Config.desktop10Appearance.corners = v
+        }
+        // Windows 11's snap bar (modules/snap/SnapBarWin11)
+        CatToggle {
+            label: I18n.t("Макеты прикрепления у верхнего края", "Snap layouts at the top of the screen")
+            hint: I18n.t("Перетащите окно к середине верхнего края — выедут макеты, как в Windows 11.", "Drag a window to the middle of the top edge: the layouts come down, as on Windows 11.")
+            checked: Config.desktop10Appearance.snapBar
+            onToggled: c => Config.desktop10Appearance.snapBar = c
+        }
+    }
+    // Desktop 10's windows in motion: maximizing and the taskbar's flight, each its own curve
+    CatGroup {
+        name: "desktop10-motion"
+        present: Theme.desktop10
+        title: I18n.t("Анимация окон", "Window animation")
+        icon: "window"
+        CatCustom {
+            wide: true
+            label: I18n.t("Развернуть и прикрепить", "Maximize and snap")
+            CatBox {
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    PxText {
+                        text: I18n.t("Развернуть, восстановить, прикрепить к краю", "Maximize, restore, snap to an edge")
+                        font.weight: Font.DemiBold
+                    }
+                    CurveEditor {
+                        value: Config.desktop10Appearance.maximizeAnim
+                        preview: "grow"
+                        onEdited: v => Config.desktop10Appearance.maximizeAnim = v
+                    }
+                }
+            }
+        }
+        CatCustom {
+            wide: true
+            label: I18n.t("Свернуть и вернуть из панели задач", "Minimize and restore from the taskbar")
+            CatBox {
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    PxText {
+                        text: I18n.t("Свернуть в панель задач и вернуть оттуда", "Minimize into the taskbar and back")
+                        font.weight: Font.DemiBold
+                    }
+                    PxText {
+                        visible: !ThemeExport.minimizeAnimKnown
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: I18n.t("Заработает после перезахода: нужен новый angel-niri.", "Works after signing in again: it needs the new angel-niri.")
+                        color: Theme.textDim
+                    }
+                    CurveEditor {
+                        value: Config.desktop10Appearance.restoreAnim
+                        preview: "fly"
+                        onEdited: v => Config.desktop10Appearance.restoreAnim = v
+                    }
+                }
+            }
+        }
+    }
     // how the Settings window looks (services/SettingsLook); Golden Gate has System Settings instead
     CatGroup {
         name: "settingslook"
@@ -46,34 +246,14 @@ CatPage {
             onToggled: v => Config.settingsUi.dollRest = v
         }
     }
-    // what the whole desktop wears: angelOS classic, Win10, Windose, Stream, or Golden Gate (macOS 27)
     CatGroup {
         name: "skin"
-        id: skinGroup
         title: I18n.t("Скин рабочего стола", "Desktop skin")
         icon: "window"
-        CatNote {
-            dim: true
-            text: I18n.t("Классика — исходный вид. Win10 — классика с плитками в «Пуске» и пузырями-подсказками. Windose и Стрим — свои окна. Golden Gate — весь стол как macOS.", "Classic is the original look. Win10: classic with tiles in Start and bubble tips. Windose and Stream have their own windows. Golden Gate: the desk as macOS.")
-        }
         CatCustom {
             wide: true
             CatBox {
-                Flow {
-                    id: skinFlow
-                    width: parent.width
-                    spacing: Theme.u * 4
-                    // all five in a row while each has room for its name, else three or two
-                    readonly property int cols: width >= Theme.u * 6 * 96 ? 6 : width >= Theme.u * 3 * 96 ? 3 : 2  // serp-skin: six
-                    Repeater {
-                        model: ["classic", "win10", "windose", "stream", "goldengate", "serp"]  // serp-skin
-                        SettingsSkinCard {
-                            required property string modelData
-                            skin: modelData
-                            width: Math.min(Theme.u * 100, (skinFlow.width - skinFlow.spacing * (skinFlow.cols - 1)) / skinFlow.cols - 1)
-                        }
-                    }
-                }
+                SettingsSkinPicker {}
             }
         }
     }

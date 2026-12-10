@@ -78,6 +78,11 @@ PxMenu {
         if (!root.tray)
             return own;
         const t = root.tray, on = BarLayout.pinned(t);
+        // Desktop 10: between the taskbar and «^», as Windows 10 does
+        if (Theme.desktop10)
+            return own.concat(own.length ? [{
+                        "separator": true
+                    }] : [], [Desktop10Tray.menuEntry(t)]);
         return own.concat(own.length ? [{
                     "separator": true
                 }] : [], [{

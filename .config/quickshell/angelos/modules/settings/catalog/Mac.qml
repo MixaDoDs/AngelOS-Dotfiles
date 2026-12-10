@@ -560,31 +560,12 @@ CatPage {
     // ---- the skin itself: back to the others ----
     CatGroup {
         name: "skin"
-        id: skinGroup
         title: I18n.t("Оформление рабочего стола", "Desktop skin")
         icon: "window"
-        CatNote {
-            dim: true
-            text: I18n.t("Golden Gate меняет весь рабочий стол. Вернуться к пиксельному angelOS — «Классика»; его настройки вернутся вместе с ним.", "Golden Gate changes the whole desktop. Back to the pixel angelOS: Classic; its settings come back with it.")
-        }
         CatCustom {
             wide: true
             CatBox {
-                Flow {
-                    id: skinFlow
-                    width: parent.width
-                    spacing: Theme.u * 4
-                    // four in a row while each has room for its name, else two
-                    readonly property int cols: width >= Theme.u * 4 * 96 ? 4 : 2
-                    Repeater {
-                        model: ["classic", "windose", "stream", "goldengate"]
-                        SettingsSkinCard {
-                            required property string modelData
-                            skin: modelData
-                            width: Math.min(Theme.u * 100, (skinFlow.width - skinFlow.spacing * (skinFlow.cols - 1)) / skinFlow.cols - 1)
-                        }
-                    }
-                }
+                SettingsSkinPicker {}
             }
         }
     }

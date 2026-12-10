@@ -116,6 +116,13 @@ PanelWindow {
             // the pixel skins: the mosaic's cell, from the screen's own pixel (where the window
             // stands, so it doesn't jump) to two art pixels a third of the way
             readonly property real cell: pixel ? 1 + (Theme.u * 2 - 1) * Math.min(1, t * 3) : 1
+            readonly property size mosaic: {
+                if (!pixel)
+                    return Qt.size(1, 1);
+                const f = Math.min(1, scaled.width / cell / Math.max(1, home[2]));
+                const k = Math.pow(2, Math.round(2 * Math.log2(Math.max(f, 1e-4))) / 2);
+                return Qt.size(Math.max(1, Math.round(home[2] * k)), Math.max(1, Math.round(home[3] * k)));
+            }
             onTChanged: place()
             Component.onCompleted: {
                 t = flight.back ? 1 : 0;
@@ -125,10 +132,13 @@ PanelWindow {
                 run.start();
             }
 
+            // the Genie's source only (Scale shows its own Image below): one decode a flight, off
+            // the GUI thread
             Image {
                 id: shot
-                source: fx.flight.shot || ""
+                source: fx.genie ? fx.flight.shot || "" : ""
                 visible: false
+                asynchronous: true
                 smooth: !fx.pixel
                 mipmap: !fx.pixel
                 cache: false
@@ -147,11 +157,12 @@ PanelWindow {
                     cache: false
                     // a touch of see-through near the Dock, as on a Mac
                     opacity: 1 - 0.15 * fx.t
-                    // the pixel skins: averaged down into a texture of one texel per cell, shown
-                    // nearest — the mosaic
+                    // the pixel skins: averaged down into a texture of about one texel per cell,
+                    // shown nearest — the mosaic. Its size goes in steps of √2 (the window's
+                    // proportions kept), not every frame: a new size is a new texture
                     layer.enabled: fx.pixel
                     layer.smooth: false
-                    layer.textureSize: Qt.size(Math.max(1, Math.round(width / fx.cell)), Math.max(1, Math.round(height / fx.cell)))
+                    layer.textureSize: fx.mosaic
                 }
             }
 

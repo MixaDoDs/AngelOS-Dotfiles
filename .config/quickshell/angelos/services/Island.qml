@@ -63,7 +63,10 @@ Singleton {
     readonly property bool dragged: !!win && win.workspace_id === null && !win.is_minimized && !!box
     readonly property string output: wsOutput || (dragged ? lastOutput : "")
     // where it is now: [x, y, w, h] (null in full screen)
-    readonly property var box: win && win.layout && win.layout.tile_pos_in_workspace_view ? win.layout.tile_pos_in_workspace_view.concat(win.layout.tile_size) : null
+    readonly property var box: {
+        const l = Niri.layoutOf(win);
+        return l && l.tile_pos_in_workspace_view ? l.tile_pos_in_workspace_view.concat(l.tile_size) : null;
+    }
     onBoxChanged: {
         if (!box || !output)
             return;

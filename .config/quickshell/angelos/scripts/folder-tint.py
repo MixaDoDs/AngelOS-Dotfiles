@@ -241,6 +241,11 @@ def mac_folders(palette):
 
 
 def apply(palette):
+    if palette.get("skin") == "desktop10":
+        # We10X's folders (desktop10-icons.py): whatever theme a skin going off just put back
+        # is not ours to pin
+        strata_icons([])
+        return "Desktop 10's icons: folders left alone"
     if palette.get("skin") == "goldengate":
         if not mac_icons(palette):  # папки в цветах Golden Gate, как в пиксельной теме
             return mac_folders(palette)

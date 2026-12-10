@@ -22,7 +22,9 @@ angelOS get qt6ct right away (Shell.childEnv). Off: everything back as it was.
 The first change of qt6ct.conf keeps a copy in ~/.local/state/angelos/backups/.
 The Golden Gate skin (palette key skin "goldengate") turns it on as well, with macOS's look
 instead of the pixels (stylesheet_mac: rounded controls, the accent on selections), Inter and
-JetBrains Mono as qt6ct's fonts and the Adwaita icons — given back when the skin goes.
+JetBrains Mono as qt6ct's fonts and the Adwaita icons — given back when the skin goes. So does
+Desktop 10 (skin "desktop10"): Windows 10's flat controls (stylesheet_d10), Inter and Cascadia
+Mono.
 """
 import configparser
 import hashlib
@@ -299,6 +301,85 @@ Ui--RpWidget QTextEdit, Ui--RpWidget QLineEdit, Ui--MaskedInputField {
 """ % c
 
 
+def stylesheet_d10(p):
+    """The Desktop 10 skin's Qt look: Windows 10's flat controls (Fusion underneath) — square
+    grey buttons that take a 2 px outline under the pointer, fields with a 2 px line that turns
+    the accent on focus, flat menus with a grey highlight, the accent on selections, Windows 10's
+    thin scroll bars, a slider with a dark thumb."""
+    dark = p.get("mode") == "dark"
+    c = {
+        "fg": p["fg"], "dim": p.get("textDim", p["fg"]), "accent": p.get("accent", "#0078d7"),
+        "button": "#333333" if dark else "#cccccc",
+        "outline": "#858585" if dark else "#7a7a7a",
+        "pressed": "#666666" if dark else "#999999",
+        "field": "#1f1f1f" if dark else "#ffffff",
+        "fieldLine": "#808080" if dark else "#7a7a7a",
+        "menu": "#2b2b2b" if dark else "#f2f2f2",
+        "menuHover": "#414141" if dark else "#dadada",
+        "line": "#3f3f3f" if dark else "#cccccc",
+        "track": "#171717" if dark else "#e6e6e6",
+        "handle": "#4d4d4d" if dark else "#c2c2c2",
+        "handleHover": "#7a7a7a" if dark else "#a6a6a6",
+    }
+    return """/* angelOS Desktop 10 style for Qt (scripts/qt-theme.py) — generated */
+QPushButton, QToolButton[popupMode="1"], QComboBox {
+    background: %(button)s; color: %(fg)s;
+    border: 2px solid transparent; border-radius: 0px;
+}
+QPushButton { padding: 3px 16px; min-height: 22px; }
+QPushButton:hover, QComboBox:hover { border-color: %(outline)s; }
+QPushButton:pressed, QPushButton:checked, QComboBox:on { background: %(pressed)s; border-color: %(pressed)s; }
+QPushButton:default { background: %(accent)s; color: #ffffff; }
+QPushButton:default:hover { border-color: %(fg)s; }
+QPushButton:disabled { color: %(dim)s; }
+QPushButton:focus, QComboBox:focus { border-color: %(fg)s; }
+QComboBox { padding: 2px 8px; }
+QComboBox QAbstractItemView { background: %(menu)s; border: 1px solid %(line)s; padding: 0px;
+    selection-background-color: %(menuHover)s; selection-color: %(fg)s; }
+QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox {
+    background: %(field)s; color: %(fg)s;
+    border: 2px solid %(fieldLine)s; border-radius: 0px; padding: 2px 4px;
+    selection-background-color: %(accent)s; selection-color: #ffffff;
+}
+QLineEdit:hover, QAbstractSpinBox:hover { border-color: %(fg)s; }
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QAbstractSpinBox:focus { border-color: %(accent)s; }
+QMenu { background: %(menu)s; color: %(fg)s; border: 1px solid %(line)s; padding: 4px 0px; }
+QMenu::item { padding: 6px 28px 6px 28px; }
+QMenu::item:selected { background: %(menuHover)s; color: %(fg)s; }
+QMenu::item:disabled { color: %(dim)s; }
+QMenu::separator { height: 1px; background: %(line)s; margin: 4px 0px; }
+QMenuBar::item { padding: 4px 8px; }
+QMenuBar::item:selected { background: %(menuHover)s; }
+QToolTip { background: %(menu)s; color: %(fg)s; border: 1px solid %(line)s; padding: 4px 8px; }
+QTabBar::tab { background: transparent; color: %(dim)s; padding: 6px 14px; border-bottom: 2px solid transparent; }
+QTabBar::tab:hover { color: %(fg)s; }
+QTabBar::tab:selected { color: %(fg)s; border-bottom: 2px solid %(accent)s; }
+QProgressBar { background: %(track)s; color: %(fg)s; text-align: center; border: none; max-height: 6px; }
+QProgressBar::chunk { background: %(accent)s; }
+QScrollBar:vertical { background: %(track)s; width: 12px; margin: 0px; }
+QScrollBar:horizontal { background: %(track)s; height: 12px; margin: 0px; }
+QScrollBar::handle { background: %(handle)s; }
+QScrollBar::handle:hover { background: %(handleHover)s; }
+QScrollBar::handle:vertical { min-height: 28px; margin: 0px 2px; }
+QScrollBar::handle:horizontal { min-width: 28px; margin: 2px 0px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QHeaderView::section { background: %(field)s; color: %(fg)s; padding: 4px 8px; border: 0px; border-right: 1px solid %(line)s; }
+QGroupBox { border: 1px solid %(line)s; margin-top: 12px; padding-top: 8px; }
+QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; color: %(fg)s; }
+QSlider::groove:horizontal { height: 2px; background: %(fieldLine)s; }
+QSlider::sub-page:horizontal { background: %(accent)s; }
+QSlider::handle:horizontal { width: 8px; height: 24px; margin: -11px 0; background: %(accent)s; border-radius: 4px; }
+QSlider::handle:horizontal:hover { background: %(fg)s; }
+QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; }
+Ui--RpWidget QTextEdit, Ui--RpWidget QLineEdit, Ui--MaskedInputField {
+    background: transparent; color: palette(text);
+    border: none; border-radius: 0px; padding: 0px;
+    selection-background-color: palette(highlight); selection-color: palette(highlighted-text);
+}
+""" % c
+
+
 def backup_conf():
     if not CONF.exists():
         return
@@ -320,7 +401,7 @@ def mac_icons(pal):  # Golden Gate: MacTahoe's icons on? (the palette, else sett
         return True
 
 
-def set_conf(on, mac=False, mac_ic=True):
+def set_conf(on, mac=False, mac_ic=True, d10=False):
     cp = configparser.RawConfigParser()
     cp.optionxform = str
     if CONF.exists():
@@ -333,18 +414,22 @@ def set_conf(on, mac=False, mac_ic=True):
             ("Appearance", "style"): "Fusion", ("Appearance", "standard_dialogs"): "xdgdesktopportal",
             ("Interface", "stylesheets"): str(QSS)}
     # the Golden Gate skin: macOS's fonts and icons too (kept apart, so leaving the skin gives
-    # them back while the pixel style may stay on)
+    # them back while the pixel style may stay on); Desktop 10: Windows' fonts (Inter for Segoe
+    # UI, Cascadia Mono), its icons are desktop10-icons.py's
     keep_mac = QT6CT / ".angelos-mac-before.json"
     mac_want = {}
-    if mac:
+    if mac or d10:
         if not cp.has_section("Fonts"):
             cp.add_section("Fonts")
         fams = subprocess.run(["fc-list", "--format", "%{family}\n"], capture_output=True, text=True).stdout
+        mono = "Cascadia Mono" if d10 else "JetBrains Mono"
         if "Inter" in fams:
             mac_want[("Fonts", "general")] = '"Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"'
-        if "JetBrains Mono" in fams:
-            mac_want[("Fonts", "fixed")] = '"JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"'
-        if not mac_ic:  # the icon theme from before the skin (Qt has none of its own: GTK's)
+        if mono in fams:
+            mac_want[("Fonts", "fixed")] = '"%s,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"' % mono
+        if d10:
+            pass
+        elif not mac_ic:  # the icon theme from before the skin (Qt has none of its own: GTK's)
             prev = json.loads(keep_mac.read_text()).get("Appearance/icon_theme") if keep_mac.exists() else None
             gg = HOME / ".local/state/angelos/goldengate-before.json"
             if not prev and gg.exists():
@@ -364,7 +449,7 @@ def set_conf(on, mac=False, mac_ic=True):
         for (s, k), v in mac_want.items():
             cp.set(s, k, v)
     mac_restored = False
-    if not mac and keep_mac.exists():
+    if not mac and not d10 and keep_mac.exists():
         mac_restored = True
         for sk, v in json.loads(keep_mac.read_text()).items():
             s, k = sk.split("/", 1)
@@ -488,7 +573,8 @@ def main():
         return status()
     pal = json.loads(Path(sys.argv[1]).read_text())
     mac = pal.get("skin") == "goldengate"
-    on = bool(pal.get("qtStyle")) or mac
+    d10 = pal.get("skin") == "desktop10"
+    on = bool(pal.get("qtStyle")) or mac or d10
     if not on:
         # back as it was: qt6ct's settings, then the environment
         set_conf(False)
@@ -499,11 +585,11 @@ def main():
         return
     p = dict(pal, **(pal.get("apps") or {}))
     changed = write(SCHEME, colours(p))
-    changed = write(QSS, stylesheet_mac(p) if mac else stylesheet(p, frames(p))) or changed
+    changed = write(QSS, stylesheet_mac(p) if mac else stylesheet_d10(p) if d10 else stylesheet(p, frames(p))) or changed
     # qt6ct reloads on a change in its folder only: a stamp there tells running apps
     if changed:
         write(QT6CT / ".angelos-stamp", hashlib.sha1((SCHEME.read_text() + QSS.read_text()).encode()).hexdigest() + "\n")
-    set_conf(True, mac, mac_icons(pal))
+    set_conf(True, mac, mac_icons(pal), d10)
     if niri_env(True) == "set":
         session_env("qt6ct")
     print(json.dumps({"qt": "on", "realm": p.get("appsRealm", "heaven")}))

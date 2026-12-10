@@ -80,7 +80,7 @@ PanelWindow {
         return Niri.windows.some(w => {
             if (w.workspace_id !== ws.id || Minimize.isAppHidden(w))
                 return false;
-            const l = w.layout;
+            const l = Niri.layoutOf(w);
             // a window dragged with the mouse comes without a position (niri fills none for an
             // interactive move) while it still counts on its desk here: where it was last seen,
             // not "at the top": the Halo used to hide at a drag anywhere on the screen
@@ -99,16 +99,24 @@ PanelWindow {
         target: Niri
         enabled: Config.halo.windows === "hide"
         function onWindowsChanged() {
-            const seen = {};
-            for (const w of Niri.windows) {
-                const p = w.layout && w.layout.tile_pos_in_workspace_view;
-                if (p)
-                    seen[w.id] = p;
-                else if (win.lastPos[w.id])
-                    seen[w.id] = win.lastPos[w.id];
-            }
-            win.lastPos = seen;
+            win.notePositions();
         }
+        // a window moved (Niri keeps its windows list as it was then)
+        function onLayoutTickChanged() {
+            win.notePositions();
+        }
+    }
+    function notePositions() {
+        const seen = {};
+        for (const w of Niri.windows) {
+            const l = Niri.layoutOf(w);
+            const p = l && l.tile_pos_in_workspace_view;
+            if (p)
+                seen[w.id] = p;
+            else if (win.lastPos[w.id])
+                seen[w.id] = win.lastPos[w.id];
+        }
+        win.lastPos = seen;
     }
     property bool peeking: false
     Timer {

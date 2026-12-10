@@ -25,8 +25,10 @@ Item {
     readonly property bool mac: settingsSkin === "goldengate"
     property bool stackControls: false
     property bool pixelLayout: false
-    readonly property bool stacked: streamLayout || (stackControls && width < Theme.fit(pixelLayout ? 220 : 160))
-    readonly property int stackedPadding: pixelLayout ? Theme.u * 3 : Theme.gap / 2
+    // (Desktop 10: always the name over its control, as Windows 10's Settings)
+    readonly property bool stacked: streamLayout || (stackControls && (Theme.desktop10 || width < Theme.fit(pixelLayout ? 220 : 160)))
+    // (Desktop 10: Windows 10's air between settings instead of lines)
+    readonly property int stackedPadding: Theme.desktop10 ? 10 : pixelLayout ? Theme.u * 3 : Theme.gap / 2
     readonly property int stackedGap: pixelLayout || streamLayout ? Theme.u * 3 : Theme.gap
     readonly property int rightInset: mac ? Theme.pad : fluent || classicLike ? 0 : Theme.pad
     property int labelWidth: streamLayout ? width - Theme.u * 10 : stacked ? width - labels.x - rightInset : Math.min(Theme.u * 120, width * 0.45)
@@ -88,14 +90,14 @@ Item {
         color: Serp.on ? GoldenGate.separator : Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.07)  // serp-skin
     }
     Rectangle {
-        visible: root.fluent && !root.mac && root.placeY > 0
+        visible: root.fluent && !root.mac && root.placeY > 0 && !Theme.desktop10
         width: parent.width
         height: Math.max(1, Theme.u / 2)
         color: Qt.alpha(Theme.toneOf(root.settingsSkin, "lo"), Theme.dark ? 0.7 : 0.35)
     }
     // classic: a hairline between the rows of a card, in the middle of the gap above
     Rectangle {
-        visible: !root.fluent && root.classicLike && root.placeY > 0 && !!root.parent && root.parent.fixedWidth === true
+        visible: !root.fluent && root.classicLike && root.placeY > 0 && !!root.parent && root.parent.fixedWidth === true && !Theme.desktop10
         y: -Math.round((root.parent && root.parent.spacing ? root.parent.spacing : Theme.u * 4) / 2) - height / 2
         width: parent.width
         height: Math.max(1, Theme.u / 2)

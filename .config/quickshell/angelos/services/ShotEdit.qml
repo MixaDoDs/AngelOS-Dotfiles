@@ -148,7 +148,9 @@ Singleton {
             if (f && DesktopWidgets.screenOf(w) === name && f.width > 0)
                 busy.push([f.x, f.y, f.width, f.height]);
         }
-        const notifs = Config.notifications.position || "top-right";
+        // the corner the pop-ups are really in (NotificationPopups): Desktop 10's bottom-right, the
+        // serp skin's own, else Settings'
+        const notifs = Serp.on ? Serp.cfg.notifPosition : Theme.desktop10 && !GoldenGate.on ? "bottom-right" : Config.notifications.position || "top-right";
         const box = p => [Place.left(p) ? l + m : Place.right(p) ? W - r - tw - m : (W - tw) / 2, Place.top(p) ? t + m : Place.bottom(p) ? H - b - th - m : (H - th) / 2, tw, th];
         const overlap = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
         let best = "bottom-right", bestArea = Infinity;

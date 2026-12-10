@@ -12,12 +12,14 @@ Widgets.ContextClick {
     property int stroke: 1
     property bool animate: true
     property bool selectionEnabled: true
+    property bool menuOpen: false
     property point origin
     property bool holding: false
     property bool active: false
 
     signal areaChanged(rect area)
     signal cleared()
+    signal dismissMenu()
 
     function track(x, y) {
         x = Math.round(Math.max(0, Math.min(width, x)));
@@ -39,19 +41,25 @@ Widgets.ContextClick {
         active = false;
     }
     onSelectionEnabledChanged: if (!selectionEnabled) cancel()
+    onMenuOpenChanged: if (menuOpen) cancel()
 
     // The existing desktop MouseArea owns the press. Controls above it take
     // their own clicks. Passive or transparent items leave the press here.
     Connections {
         target: root
         function onPressed(mouse) {
-            if (root.selectionEnabled && mouse.button === Qt.LeftButton) {
+            if (mouse.buttons !== Qt.LeftButton) {
+                root.cancel();
+            } else if (root.menuOpen) {
+                // Wayland's popup grab can deliver coordinates relative to the menu.
+                root.dismissMenu();
+            } else if (root.selectionEnabled) {
                 root.origin = Qt.point(Math.round(mouse.x), Math.round(mouse.y));
                 root.holding = true;
             }
         }
         function onPositionChanged(mouse) {
-            if (root.holding && (mouse.buttons & Qt.LeftButton))
+            if (root.holding && mouse.buttons === Qt.LeftButton)
                 root.track(mouse.x, mouse.y);
         }
         function onReleased(mouse) {

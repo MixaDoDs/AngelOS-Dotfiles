@@ -188,12 +188,13 @@ Singleton {
         })
 
     readonly property var stored: Config.bar.startPrefs || ({})
-    // the Win10 skin's Start is the tiles (Theme.win10); the other skins pick a look, never the tiles
-    readonly property string current: Theme.win10 ? "tiles" : styles.includes(Config.bar.startStyle) && Config.bar.startStyle !== "tiles" ? Config.bar.startStyle : "classic"
+    // Both tiled menus use the same component and keep separate appearance preferences.
+    readonly property string look: Theme.desktop10 ? "desktop10" : current
+    readonly property string current: Theme.desktop10 || Theme.win10 ? "tiles" : styles.includes(Config.bar.startStyle) && Config.bar.startStyle !== "tiles" ? Config.bar.startStyle : "classic"
 
     function applies(style, key) {
         const k = keys[key];
-        return !!k && k.styles.includes(style);
+        return !!k && k.styles.includes(style === "desktop10" ? "tiles" : style);
     }
     // the resolved set of a look: every key (the user's value or the default) and a few
     // values worked out from them
@@ -204,7 +205,7 @@ Singleton {
             const k = keys[key];
             let v = own[key];
             if (v === undefined || v === null)
-                v = key === "width" ? (Config.bar.startWidth || 100) : key === "rows" && style === "win11" ? (Config.bar.startRows || 0) : k.def;
+                v = key === "width" && style !== "desktop10" ? (Config.bar.startWidth || 100) : key === "rows" && style === "win11" ? (Config.bar.startRows || 0) : k.def;
             o[key] = v;
         }
         o.size = Math.max(0.7, Math.min(1.8, o.width / 100));
@@ -257,7 +258,7 @@ Singleton {
     // (withBar, #48): a screen without a Start button hands it to the main screen's bar, or
     // the first one there is
     function screenFor() {
-        const o = of(current);
+        const o = of(look);
         let s = "";
         if (o.openOn === "pointer" && Pointer.screen)
             s = Pointer.screen;

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import qs.config
 import qs.services
 import qs.widgets
 
@@ -56,7 +57,7 @@ Item {
                 smooth: true
                 mipmap: true
                 asynchronous: true
-                source: row.r.app && row.r.app.icon ? (String(row.r.app.icon).startsWith("/") ? "file://" + row.r.app.icon : Quickshell.iconPath(row.r.app.icon, true)) : ""
+                source: row.r.app && row.r.app.icon ? (String(row.r.app.icon).startsWith("/") ? "file://" + row.r.app.icon : Theme.iconPath(row.r.app.icon, true)) : ""
             }
             FileThumb {
                 id: thumb

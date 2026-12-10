@@ -122,7 +122,7 @@ Item {
         if (mac)
             return mac;
         for (const n of typeIcon(f)) {
-            const p = Quickshell.iconPath(n, true);
+            const p = Theme.iconPath(n, true);
             if (p)
                 return p;
         }

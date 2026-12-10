@@ -14,7 +14,7 @@ import qs.modules.bar
 Column {
     id: root
 
-    readonly property string tune: StartPrefs.current
+    readonly property string tune: StartPrefs.look
     readonly property var prefs: StartPrefs.of(tune)
     spacing: Theme.u * 4
 
@@ -22,6 +22,7 @@ Column {
             "classic": I18n.t("Классика", "Classic"),
             "win11": "Windows 11",
             "tiles": I18n.t("Плитки", "Tiles"),
+            "desktop10": I18n.t("Рабочий стол 10", "Desktop 10"),
             "fullscreen": I18n.t("Как iPhone", "iPhone-like"),
             "xmb": "PSP XMB",
             "spotlight": "Spotlight"

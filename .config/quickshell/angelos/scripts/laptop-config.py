@@ -26,7 +26,7 @@ niri = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "niri"
 path = niri / "cfg/angelos-laptop.kdl"
 config = niri / "config.kdl"
 INCLUDE = 'include "./cfg/angelos-laptop.kdl"'
-IPC = "qs -c angelos ipc call angelos"
+IPC = "angelos ipc call angelos"
 
 # key, extra flags, IPC call — the order they are written in
 KEYS = [

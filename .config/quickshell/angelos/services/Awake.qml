@@ -32,7 +32,8 @@ Singleton {
                 continue;
             const w = Niri.windows.find(x => x.id === ws.active_window_id);
             const s = Quickshell.screens.find(x => x.name === ws.output);
-            const size = w && w.layout ? w.layout.window_size : null;
+            const l = Niri.layoutOf(w);
+            const size = l ? l.window_size : null;
             if (s && size && size[0] >= s.width && size[1] >= s.height)
                 return w;
         }

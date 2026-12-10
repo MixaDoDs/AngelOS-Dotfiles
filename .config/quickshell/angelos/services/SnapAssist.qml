@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.config
 
 // Snap Layouts and Snap Assist, as in Windows 11, on angel-niri's snap-window (the stacking mode).
 // The green button's menu shows the screen's layouts (DesktopMenu → SnapLayouts): a part picked
@@ -9,7 +10,7 @@ import Quickshell
 // a time (modules/snap/SnapAssistView); a window dragged to an edge or sent with Mod+arrows gets
 // the same offer for what is left. Esc or a click beside it lets the offer go. Any window, its
 // title bar ours or its own, dragged near the top of a screen brings the layouts down there
-// (the snap bar, modules/snap/SnapBarView): let go on a part, it snaps there.
+// (the snap bar, modules/snap/SnapBarView; Desktop 10's SnapBarWin11): let go on a part, it snaps there.
 Singleton {
     id: root
 
@@ -51,8 +52,11 @@ Singleton {
     // bar takes it (barDropped) if it was over one of its parts
     property var bar: null
     signal barDropped(int id, string output, var pos)
+    // the room the last snap on each output was cut in (output → [x, y, w, h]): where the snap
+    // bar shows a part's place before the window goes there
+    property var areas: ({})
 
-    // the offer shown: {output, area, zone, wins}
+    // the offer shown: {output, workspace, area, zone, wins}
     property var offer: null
     readonly property bool shown: offer !== null
 
@@ -67,7 +71,9 @@ Singleton {
         });
     }
     function fill(w) {
-        if (offer)
+        const ws = offer ? Niri.activeWorkspace(offer.output) : null;
+        if (ws && ws.id === offer.workspace && offer.wins.some(win => win.id === w.id)
+            && Niri.windows.some(win => win.id === w.id && win.workspace_id === ws.id && win.is_floating && !Minimize.isMinimized(win)))
             Niri.action("SnapWindow", {
                 "id": w.id,
                 "zone": offer.zone
@@ -90,8 +96,9 @@ Singleton {
         const inLayout = w => layout.includes(snaps[w.id]);
         const free = layout.find(z => !here.some(w => snaps[w.id] === z));
         const wins = here.filter(w => !inLayout(w));
-        if (!free || wins.length === 0) {
-            offer = null;
+        if (!free || wins.length === 0 || !here.some(inLayout)) {
+            if (offer && offer.output === output)
+                offer = null;
             const f = Object.assign({}, filling);
             delete f[output];
             filling = f;
@@ -99,15 +106,32 @@ Singleton {
         }
         offer = {
             "output": output,
+            "workspace": ws.id,
             "area": area,
             "zone": free,
             "wins": wins
         };
     }
 
+    function refreshOffer() {
+        if (!offer)
+            return;
+        const ws = Niri.activeWorkspace(offer.output);
+        if (!ws || ws.id !== offer.workspace) {
+            dismiss();
+            return;
+        }
+        next(offer.output, offer.area);
+    }
+
     Connections {
         target: Niri
         function onWindowSnapped(id, output, zone, area) {
+            if (area && area.length === 4 && area[2] > 0) {
+                const a = Object.assign({}, root.areas);
+                a[output] = area;
+                root.areas = a;
+            }
             const s = Object.assign({}, root.snaps);
             if (zone && zone !== "maximized")
                 s[id] = zone;
@@ -130,6 +154,9 @@ Singleton {
             root.next(output, area);
         }
         function onWindowDraggedNearTop(id, output, pos, dropped) {
+            // Desktop 10: Windows 11's bar (modules/snap/SnapBarWin11), unless switched off
+            if (Theme.desktop10 && !Config.desktop10Appearance.snapBar)
+                return;
             if (dropped && pos)
                 root.barDropped(id, output, pos);
             root.bar = pos && !dropped ? {
@@ -139,11 +166,29 @@ Singleton {
             } : null;
         }
         function onWindowClosed(id) {
-            if (root.snaps[id] === undefined)
-                return;
-            const s = Object.assign({}, root.snaps);
-            delete s[id];
-            root.snaps = s;
+            if (root.snaps[id] !== undefined) {
+                const s = Object.assign({}, root.snaps);
+                delete s[id];
+                root.snaps = s;
+            }
+            root.refreshOffer();
+        }
+        function onWorkspaceActivated() {
+            root.refreshOffer();
+        }
+        function onTaskWindowsChanged() {
+            const pending = root.offer;
+            if (pending && pending.wins.some(w => !Niri.taskWindows.some(win =>
+                win.id === w.id && win.workspace_id === pending.workspace && win.is_floating && !Minimize.isMinimized(win))))
+                root.refreshOffer();
+        }
+    }
+    Connections {
+        target: Theme
+        function onDesktop10Changed() {
+            root.dismiss();
+            root.bar = null;
+            root.filling = {};
         }
     }
 }

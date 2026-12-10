@@ -44,6 +44,7 @@ EXTRAS = [
     ".local/bin/angelos", ".config/angelos/active", ".config/angelos/dotfiles-source",
     ".config/niri/config.kdl", ".config/niri/cfg/autostart.kdl", ".config/niri/cfg/keybinds.kdl",
     ".config/niri/cfg/keybinds-common.kdl", ".config/niri/cfg/keybinds-pixel.kdl", ".config/niri/cfg/keybinds-macos.kdl",
+    ".config/niri/cfg/keybinds-desktop10.kdl",
     ".config/niri/cfg/rules.kdl", ".config/niri/angelos.kdl",
     ".config/kitty/kitty.conf", ".config/foot/foot.ini", ".config/alacritty/alacritty.toml",
     ".config/gtk-3.0/gtk.css", ".config/gtk-4.0/gtk.css",

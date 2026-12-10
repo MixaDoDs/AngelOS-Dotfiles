@@ -56,6 +56,7 @@ JsonAdapter {
         property string startButtonStyle: "classic" // the bar's Start button: classic (bevelled, the logo) | capsule (an XP-like "start" pill in the accent)
         property string startStyle: "classic" // classic (Win98 list) | win11 (centred, pinned grid) | tiles (Windows 10: all apps + live tiles) | fullscreen (iPhone-like app grid) | xmb (PSP) | spotlight (a search pill)
         property var startPinned: []        // desktop entry ids pinned in Start
+        property var desktop10Tiles: ({})   // sizes and order of tiles in the Desktop 10 Start
         property var startTiles: ({})       // Win10's tiles Start: by a tile's key (app id, ~music, ~weather) "small" | "wide" | "off" (taken off); "~own": the pins are yours (no top-up)
         // the buttons along Start's bottom, in order (services/StartItems.buttons; unknown ids are skipped):
         // downloads | lock | sleep | power | reboot | logout | settings | home | terminal | updates | idle
@@ -230,6 +231,7 @@ JsonAdapter {
         property real cobwebBridges: 1   // ties between neighbouring strands (0–2)
         property real cobwebGravity: 1   // thread sag (0–2.5)
         // programs nobody sees go to sleep: frozen + squeezed into zram, messengers only nap (services/AppSleep)
+        property var backgroundApps: []    // exact app ids allowed to keep drawing while hidden
         property bool appSleep: true
         property int appSleepMin: 15        // minutes out of sight before it sleeps
         property string appSleepNever: ""   // more programs never put to sleep: "obsidian,strata" (app id or process name)
@@ -925,7 +927,8 @@ JsonAdapter {
         property string view: "win11"
         property bool win11Once: false      // an install still on the old default (sidebar) moved to win11 once
         property string viewPicked: ""      // the view picked in the setup wizard — the player's first choice, kept when changed later
-        property string skin: "classic"     // classic angelOS | win10 (classic + Windows 10 tiles, Theme.win10) | Windose desktop | stream studio | goldengate
+        property string skin: "classic"     // classic | win10 | windose | stream | goldengate | serp | desktop10
+        property string desktop10PreviousSkin: "classic" // fallback if the saved mode cannot start
         // the Settings window's look (services/SettingsLook): win11 (the Windows 11 view, the default
         // while P5 is being redone) | p5 (the P5 window over the desk); asked once (SettingsLookPrompt)
         property string look: "win11"
@@ -934,6 +937,52 @@ JsonAdapter {
         property bool skinChosen: false     // the look was picked (the wizard, or the banner on the settings home)
         property var usage: ({})            // page id -> visits; "Everyday" on the home page follows it
         property var searchHistory: []      // what was searched and opened, newest first: [{q, title, page, icon}] (SettingsView: a click into the empty search shows it)
+    }
+
+    property JsonObject desktop10Appearance: JsonObject {
+        property string mode: "dark"     // dark | light
+        property string font: "Segoe UI" // Noto Sans is used when Segoe UI is not installed
+        property bool showWidgets: false
+        property bool widgetsChosen: false
+        property bool windowsCursor: true   // Windows' arrow while Desktop 10 is on (services/Cursors d10Arrow)
+        property bool cursorAsked: false    // the one question about it, after the first switch
+        property var appMonitors: ({})
+        property string barEdge: "bottom"
+        property bool taskbarAllDisplays: false // Taskbar → «Show taskbar on all displays»; off: only on the main screen (Shell.primaryScreen)
+        // the windows' title bars (angel-niri): the caption buttons' look, their side, the corners
+        property string titleButtons: "win10" // win10 | win11 | angel
+        property string buttonsSide: "right"  // right | left
+        property int corners: 0               // 0 (Windows 10) | 4 | 8 (Windows 11): the windows' corner radius, px
+        // Personalization → Window animation (widgets/CurveEditor; templates/niri-desktop10.kdl): how
+        // long and along which cubic-bezier a window maximizes, snaps and moves; and flies into the
+        // taskbar and back (angel-niri's window-minimize)
+        property var maximizeAnim: ({ "ms": 250, "curve": [0.1, 0.9, 0.2, 1] })
+        property var restoreAnim: ({ "ms": 260, "curve": [0.1, 0.9, 0.2, 1] })
+        property bool snapBar: true           // Windows 11's snap layouts at the top of the screen while a window is dragged there (modules/snap/SnapBarWin11)
+        // Personalization → Colors, as Windows 10's
+        property string accent: "#0078d7"   // the accent colour
+        property bool accentBorders: true   // «Title bars and window borders»: the accent on the active window's frame
+        property bool accentSurfaces: false // «Start, taskbar, and action center»: tinted by the accent
+        property bool transparency: true    // «Transparency effects»: the taskbar, Start and the flyouts see through (blurred)
+        // Personalization → Taskbar
+        property string search: "box"       // box | icon | hidden — the search on the taskbar
+        property bool taskView: true        // the «Task View» button
+        property bool smallButtons: false   // «Use small taskbar buttons»
+        // Notification area: «Select which icons appear on the taskbar» and «Turn system icons on or off»
+        property bool trayShowAll: false    // «Always show all icons in the notification area»
+        property var trayShown: []          // the tray apps (their id) standing on the taskbar; the rest are under «^»
+        property var trayHidden: []         // the ones taken off the taskbar by hand (the messengers and the game launchers stand there unless taken off)
+        property var systemTray: ({})       // {clock, volume, network, power, layout, actions}: false hides that one
+        property bool clockDate: true       // the date under the time
+        // Start
+        property bool startAppList: true    // «Show app list in Start menu»
+        property var startFolders: ["documents", "pictures", "settings"] // «Choose which folders appear on Start»
+    }
+    property JsonObject desktop10Wall: JsonObject {
+        property string fallback: ""
+        property var outputs: ({})
+        property var workspaces: ({})
+        property string fit: "cover"     // cover | contain | stretch
     }
 
     // the Golden Gate skin (settingsUi.skin "goldengate"; services/GoldenGate, modules/mac): the

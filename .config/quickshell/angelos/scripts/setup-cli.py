@@ -8,7 +8,6 @@ that never holds the desktop — and then asks the running shell to let go at on
 """
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -37,11 +36,11 @@ def main(args):
 
     print(t("Мастер пропущен: при следующем запуске он рабочий стол не закроет.",
             "Setup skipped: the next start won't hold the desktop."), flush=True)
-    qs = shutil.which("qs") or str(Path.home() / ".local/bin/qs")
+    angelos = Path(__file__).resolve().parents[1] / "bin/angelos"
     try:
         # a text console has no WAYLAND_DISPLAY: the shell is found on any display
         result = subprocess.run(
-            [qs, "-c", "angelos", "ipc", "--any-display", "call", "angelos", "setupSkip"],
+            [angelos, "ipc", "--any-display", "call", "angelos", "setupSkip"],
             capture_output=True, text=True, timeout=2,
         )
         # a void IPC call answers with nothing; an older shell (or none) may still exit 0

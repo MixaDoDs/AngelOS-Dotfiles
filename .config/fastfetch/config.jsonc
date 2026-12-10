@@ -17,9 +17,9 @@
   "display": {
     "separator": ": ",
     "color": {
-      "keys": "38;2;87;109;179",
-      "title": "38;2;144;158;204",
-      "separator": "38;2;180;181;183"
+      "keys": "38;2;135;100;184",
+      "title": "38;2;177;154;209",
+      "separator": "38;2;171;171;171"
     },
     "size": {
       "ndigits": 1
@@ -28,11 +28,11 @@
   "modules": [
     {
       "type": "title",
-      "format": "{#1;38;2;144;158;204}{user-name}{#} {#38;2;180;181;183}стримит с {host-name}{#}"
+      "format": "{#1;38;2;177;154;209}{user-name}{#} {#38;2;171;171;171}стримит с {host-name}{#}"
     },
     {
       "type": "custom",
-      "format": "{#38;2;180;181;183}── чат ────────────────────────{#}"
+      "format": "{#38;2;171;171;171}── чат ────────────────────────{#}"
     },
     {
       "type": "cpu",
@@ -78,7 +78,7 @@
     },
     {
       "type": "custom",
-      "format": "{#38;2;180;181;183}── суперчаты ──────────────────{#}"
+      "format": "{#38;2;171;171;171}── суперчаты ──────────────────{#}"
     },
     {
       "type": "command",
@@ -113,7 +113,7 @@
     {
       "type": "command",
       "key": " ",
-      "text": "python3 @HOME@/.config/quickshell/angelos/scripts/gear.py --fmt '{#1;38;2;211;193;126}♡ донатов на сетап: {total}{#}' --lang ru --total --zero"
+      "text": "python3 @HOME@/.config/quickshell/angelos/scripts/gear.py --fmt '{#1;38;2;224;191;128}♡ донатов на сетап: {total}{#}' --lang ru --total --zero"
     }
   ]
 }

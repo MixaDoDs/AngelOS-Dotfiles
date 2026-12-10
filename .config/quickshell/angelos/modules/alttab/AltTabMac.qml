@@ -73,7 +73,7 @@ Item {
                             return "";
                         if (n.startsWith("/"))
                             return "file://" + n;
-                        return Quickshell.iconPath(n, true) || Quickshell.iconPath(n.toLowerCase(), true) || "";
+                        return Theme.iconPath(n, true) || Theme.iconPath(n.toLowerCase(), true) || "";
                     }
                 }
                 // no icon: its initial in a squircle, as the Dock draws it

@@ -77,6 +77,22 @@ notify() {
   notify-send -a "Screen record" "$@" || true
 }
 
+# the finished recording's notification: a click shows the file in its folder (the file manager's
+# «show in folder», org.freedesktop.FileManager1), else opens the folder; in the background, so
+# the script does not wait for the click
+notify_saved() {
+  local file="$1"; shift
+  (
+    act=$(notify-send -a "Screen record" -A "default=Открыть папку" "$@" 2>/dev/null) || exit 0
+    [[ "$act" == default ]] || exit 0
+    uri="file://$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$file")"
+    gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 \
+      --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" >/dev/null 2>&1 ||
+      xdg-open "$(dirname "$file")" >/dev/null 2>&1
+  ) >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+}
+
 stop_overlay() {
   if [[ -f "$OVERLAY_PIDFILE" ]]; then
     opid=$(<"$OVERLAY_PIDFILE")
@@ -160,7 +176,7 @@ if running || [[ -f "$PAUSED" ]]; then
       tail -n +2 "$PARTS" | while IFS= read -r f; do rm -f "$f"; done
     else
       rm -f "$glued"
-      notify "Куски записи не склеились" "они лежат рядом: $(dirname "$outfile")"
+      notify_saved "$outfile" "Куски записи не склеились" "они лежат рядом: $(dirname "$outfile")"
     fi
     rm -f "$list"
   fi
@@ -168,7 +184,7 @@ if running || [[ -f "$PAUSED" ]]; then
   tell_shell
   if [[ -n "$outfile" && -f "$outfile" ]]; then
     tell_saved "$outfile"
-    notify "Сохранено (${FPS} fps)" "$outfile"
+    notify_saved "$outfile" "Сохранено (${FPS} fps)" "$outfile"
   else
     notify "Запись остановлена" "смотри /tmp/niri-record-region.log"
   fi

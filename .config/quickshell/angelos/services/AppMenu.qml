@@ -697,7 +697,8 @@ Singleton {
     function isFullscreen(w) {
         const ws = Niri.workspaceById(w.workspace_id);
         const s = ws ? Shell.screenByName(ws.output) : null;
-        const size = w.layout ? w.layout.window_size : null;
+        const l = Niri.layoutOf(w);
+        const size = l ? l.window_size : null;
         return !!s && !!size && size[0] >= s.width && size[1] >= s.height;
     }
     function windowMenu(menus) {

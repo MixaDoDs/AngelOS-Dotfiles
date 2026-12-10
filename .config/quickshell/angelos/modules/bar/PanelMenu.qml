@@ -17,8 +17,29 @@ PxMenu {
         const m = DeskMenu.menu("panel", {
             "screen": parentWindow && parentWindow.screen ? parentWindow.screen.name : ""
         });
-        quick = m.quick;
-        items = m.items;
+        if (Theme.desktop10) {
+            quick = [];
+            // Windows 10's «Search ›»: hidden, the icon or the box, in a submenu as there
+            const search = {
+                "label": I18n.t("Поиск", "Search"),
+                "icon": "search",
+                "children": [["hidden", I18n.t("Скрыто", "Hidden")], ["icon", I18n.t("Показать значок поиска", "Show search icon")], ["box", I18n.t("Показать поле поиска", "Show search box")]].map(c => ({
+                            "label": c[1],
+                            "checkable": true,
+                            "checked": () => Config.desktop10Appearance.search === c[0],
+                            "run": () => Config.desktop10Appearance.search = c[0]
+                        }))
+            };
+            items = [search, {
+                    "separator": true
+                }].concat(["showDesktop", "monitor", "barSettings"].map(id => ({
+                "label": DeskMenu.entry(id).label,
+                "run": () => DeskMenu.run(id, parentWindow && parentWindow.screen ? parentWindow.screen.name : "")
+            })));
+        } else {
+            quick = m.quick;
+            items = m.items;
+        }
         show(p.x, p.y);
     }
 

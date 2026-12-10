@@ -15,6 +15,7 @@ Item {
     required property string screenName
     readonly property var activeWs: Niri.activeWorkspace(screenName)
     // the picker's preview (services/WallPicker) first: drawn, not kept
+    readonly property bool crop: Wallpapers.fillMode === Image.PreserveAspectCrop
     readonly property string target: Wallpapers.previewFor(screenName) || Wallpapers.resolve(screenName, activeWs ? activeWs.idx : 1)
     property string shown: ""
     // decoded at the screen's real pixels: Qt reads sourceSize as physical
@@ -33,7 +34,7 @@ Item {
     // the part of a scene's picture SceneWall shows (its canvas inside the margin), or null
     function sceneView(p) {
         const m = Wallpapers.sceneOf(p) ? Wallpapers.meta[p] : null;
-        return m && m.w ? Qt.rect(sceneWall.margin, sceneWall.margin, m.w - 2 * sceneWall.margin, m.h - 2 * sceneWall.margin) : null;
+        return crop && m && m.w ? Qt.rect(sceneWall.margin, sceneWall.margin, m.w - 2 * sceneWall.margin, m.h - 2 * sceneWall.margin) : null;
     }
     // the codename of the release a scene came with (Pictures/AngelOS/NN-name/), else this one's
     function releaseName(folder) {
@@ -250,7 +251,7 @@ Item {
         // for pixel as SceneWall draws it, so the scene takes over without a jump
         readonly property var sceneRect: root.sceneView(path)
         anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
+        fillMode: Wallpapers.fillMode
         sourceSize: sceneRect ? undefined : Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
         sourceClipRect: sceneRect || Qt.rect(0, 0, 0, 0)
         asynchronous: true
@@ -267,7 +268,7 @@ Item {
         // for pixel as SceneWall draws it, so the scene takes over without a jump
         readonly property var sceneRect: root.sceneView(path)
         anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
+        fillMode: Wallpapers.fillMode
         sourceSize: sceneRect ? undefined : Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
         sourceClipRect: sceneRect || Qt.rect(0, 0, 0, 0)
         asynchronous: true
@@ -352,7 +353,7 @@ Item {
             screenName: root.screenName
             path: Wallpapers.sceneOf(root.shown) ? "" : root.shown
             picture: toSrc
-            allowed: root.progress >= 1 && !anim.running
+            allowed: root.crop && root.progress >= 1 && !anim.running
             levels: hearing.item ? hearing.item.levels : []
         }
         // a layered scene (widgets/SceneWall: parallax, wind, frames) over its still once the
@@ -363,7 +364,7 @@ Item {
             readonly property string folder: Wallpapers.sceneOf(root.shown)
             readonly property bool covers: visible && scene !== null && loadedOnce  // once its layers have loaded: no black flash
             anchors.fill: parent
-            visible: folder !== "" && root.progress >= 1 && !anim.running && !Theme.hell
+            visible: root.crop && folder !== "" && root.progress >= 1 && !anim.running && !Theme.hell
             dir: visible ? folder : ""
             still: Motion.still || !StreamMode.effectsOn(root.screenName) || (StreamMode.onAir && StreamMode.screens.length > 0 && !StreamMode.screens.includes(root.screenName))
             wind: SceneWind.strength

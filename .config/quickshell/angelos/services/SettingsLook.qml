@@ -20,7 +20,7 @@ Singleton {
     readonly property bool p5: look === "p5"
     // the P5 look opens over the whole desktop (SettingsOverlay); Golden Gate and hell's dresses
     // keep a window (the same exceptions as SettingsView.p5)
-    readonly property bool overDesk: p5 && Config.settingsUi.skin !== "goldengate" && !(Angel.demon && HellLook.settingsPick !== "")
+    readonly property bool overDesk: p5 && !Theme.desktop10 && Config.settingsUi.skin !== "goldengate" && !(Angel.demon && HellLook.settingsPick !== "")
 
     function take() {
         if (!Shell.settingsOpen)

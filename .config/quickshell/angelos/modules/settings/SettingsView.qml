@@ -109,7 +109,7 @@ Item {
         openNew(page);
         return true;
     }
-    readonly property Item frame: mac ? macFrame : pxFrame
+    readonly property Item frame: desktop10 ? viewLoader : mac ? macFrame : pxFrame
     readonly property var pageItem: atHome ? null : shownPage.item
     // the page in front is up: its loaded page, or P5's own rows for it (P5 draws the catalog itself)
     readonly property bool pageUp: atHome ? false : p5 ? !!p5Loader.item && p5Loader.item.pageId === win.settingsNav.settingsPage && p5Loader.item.pageReady : !!shownPage.item
@@ -133,7 +133,8 @@ Item {
     // the P5 window (modules/settings/p5) when it is the look picked (services/SettingsLook): its own
     // frame, sections, card and search, the settings straight from the catalog; hell's dresses
     // and Golden Gate keep theirs
-    readonly property bool p5: !hellDress && !mac && SettingsLook.p5
+    readonly property bool desktop10: Theme.desktop10 && !hellDress
+    readonly property bool p5: !hellDress && !mac && !desktop10 && SettingsLook.p5
     // (there is no simple view or Expert any more: every page is a click away)
     readonly property bool expert: true
 
@@ -147,15 +148,15 @@ Item {
         }
     ]
     // two looks only (2026-10-07): Windows 11 for the pixel skins, System Settings for Golden Gate
-    readonly property string viewId: mac ? (skin === "serp" ? "serp" : "mac") : "win11"  // serp-skin
+    readonly property string viewId: desktop10 ? "desktop10" : mac ? (skin === "serp" ? "serp" : "mac") : "win11"  // serp-skin
     // the Windows 11 look: a category with several pages has a page of its own ("cat:<id>",
     // CategoryPage), sub-pages unfold in place (PxGroup), every setting is a card (SettingRow)
-    readonly property bool fluent: viewId === "win11" || viewId === "mac" || viewId === "serp"  // serp-skin
+    readonly property bool fluent: viewId === "desktop10" || viewId === "win11" || viewId === "mac" || viewId === "serp"  // serp-skin
     readonly property bool pixelLayout: skin === "classic" && !p5 && !hellDress && viewId === "win11"
     readonly property var viewItem: viewLoader.item
     // a folder of icons / the tiles: "home" is the view's own screen, no page on it
-    readonly property bool hasHome: viewId === "controlpanel" || viewId === "tiles"
-    readonly property bool atHome: hasHome && (win.settingsNav.settingsPage === "home" || win.settingsNav.settingsPage === "more")
+    readonly property bool hasHome: desktop10 || viewId === "controlpanel" || viewId === "tiles"
+    readonly property bool atHome: hasHome && (win.settingsNav.settingsPage === "home" || win.settingsNav.settingsPage === "more" || (desktop10 && win.settingsNav.settingsPage === "main"))
     // properties: a section's pages and a page's sub-pages are its tabs, not links on the page
     readonly property bool ownsSubpages: viewId === "properties"
     // the grimoire's spread is the sidebar laid out as a book
@@ -374,7 +375,7 @@ Item {
         return false;
     }
     function goHome() {
-        win.settingsNav.settingsPage = hasHome ? "home" : "main";
+        win.settingsNav.settingsPage = hasHome && !desktop10 ? "home" : "main";
         win.settingsNav.settingsSub = "";
     }
     // a page's subtitle, its first sentence (from the search index): the tiles' small print
@@ -784,7 +785,10 @@ Item {
     // while this has the focus: ↓ from an empty search field, or a click into it
     readonly property bool navActive: navFocus.activeFocus
     function focusNav() {
-        navFocus.forceActiveFocus();
+        if (desktop10 && viewItem)
+            viewItem.focusNavigation();
+        else
+            navFocus.forceActiveFocus();
     }
     function navKey(e) {
         if (viewItem && viewItem.navKey && viewItem.navKey(e))
@@ -928,7 +932,7 @@ Item {
     }
     PxWindow {
         id: pxFrame
-        visible: !win.hellDress && !win.mac && !win.p5
+        visible: !win.hellDress && !win.mac && !win.p5 && !win.desktop10
         anchors.fill: parent
         anchors.rightMargin: Config.appearance.shadows ? Theme.u * 2 : 0
         anchors.bottomMargin: Config.appearance.shadows ? Theme.u * 2 : 0
@@ -975,12 +979,14 @@ Item {
     Loader {
         id: viewLoader
         active: !win.p5
-        parent: win.mac ? macHost : !win.hellDress ? viewHost : win.spread ? offstage : win.dressed ? (dressLoader.item ? dressLoader.item.viewSlot : offstage) : book.viewSlot
+        parent: win.desktop10 ? win : win.mac ? macHost : !win.hellDress ? viewHost : win.spread ? offstage : win.dressed ? (dressLoader.item ? dressLoader.item.viewSlot : offstage) : book.viewSlot
         anchors.fill: parent
         layer.enabled: (win.grimoire && !win.spread) || win.dressed
         layer.effect: inkFx
         function load() {
-            const v = win.viewId === "serp" ? {  // serp-skin
+            const v = win.desktop10 ? {
+                "file": "Desktop10View.qml"
+            } : win.viewId === "serp" ? {  // serp-skin
                 "file": "SerpView.qml"
             } : win.viewId === "mac" ? {
                 "file": "MacView.qml"
@@ -1083,10 +1089,11 @@ Item {
         PxField {
             id: searchInput
             keepFocus: true
+            desktop10Search: win.desktop10
             width: parent.width
             kind: win.viewItem && win.viewItem.searchBig ? "title" : "body"
             icon: "search"
-            placeholder: win.viewId === "win11" ? I18n.t("Поиск настроек", "Search settings")
+            placeholder: win.viewId === "win11" || win.desktop10 ? I18n.t("Поиск настроек", "Search settings")
                 : win.viewItem && win.viewItem.searchBig ? I18n.t("Что настроить?", "What would you like to change?") : I18n.t("Поиск", "Search")
             onEdited: {
                 win.query = text;
@@ -1108,6 +1115,10 @@ Item {
                 } else if (e.key === Qt.Key_Tab || (e.key === Qt.Key_Right && searchInput.input.cursorPosition === searchInput.text.length)) {
                     if (win.acceptGhost())
                         e.accepted = true;
+                    else if (win.desktop10 && e.key === Qt.Key_Tab && !win.searching) {
+                        win.focusNav();
+                        e.accepted = true;
+                    }
                 } else if (e.key === Qt.Key_Down) {
                     // results first; the history when it is open; with nothing typed ↓ walks the view's navigation
                     if (win.showHistory)

@@ -44,7 +44,9 @@ PxScroll {
     // the settings page this is (plugin pages and the home tiles have nothing to reset)
     // the Settings window it is in (there can be several): its page and sub-page
     readonly property var view: Shell.settingsViewFor(root.parent)
+    readonly property bool desktop10Settings: view?.desktop10 === true
     readonly property bool pixelLayout: fluent && !!view && view.pixelLayout === true
+    compactScrollbar: desktop10Settings
     reserveScrollbar: pixelLayout && !embedded
     readonly property var nav: Shell.settingsNavFor(root.parent)
     property string pageId: partOf || nav.settingsPage
@@ -137,7 +139,7 @@ PxScroll {
 
     // the groups as cards, two columns once the page is wide enough (the angelOS look)
     readonly property bool pixelCards: fluent && settingsSkin !== "goldengate"
-    readonly property int cardColumns: pixelCards && col.width >= (p5 ? Theme.u * 300 : Theme.fit(300)) ? 2 : 1
+    readonly property int cardColumns: !desktop10Settings && pixelCards && col.width >= (p5 ? Theme.u * 300 : Theme.fit(300)) ? 2 : 1
     PxCards {
         id: col
         x: root.embedded ? 0 : Theme.gap

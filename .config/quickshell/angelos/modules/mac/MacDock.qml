@@ -718,12 +718,12 @@ PanelWindow {
                     const n = String(cell.item.icon || "");
                     // the Dock's own items from the icon theme (angelos-dock-*), when it has them
                     if (cell.item.kind !== "app" && !cell.isWin)
-                        return Quickshell.iconPath("angelos-dock-" + (cell.item.kind === "trash" && n === "user-trash-full" ? "trash-full" : cell.item.kind), true) || "";
+                        return Theme.iconPath("angelos-dock-" + (cell.item.kind === "trash" && n === "user-trash-full" ? "trash-full" : cell.item.kind), true) || "";
                     if (!n)
                         return "";
                     if (n.startsWith("/"))
                         return "file://" + n;
-                    return Quickshell.iconPath(n, true) || Quickshell.iconPath(n.toLowerCase(), true) || "";
+                    return Theme.iconPath(n, true) || Theme.iconPath(n.toLowerCase(), true) || "";
                 }
             }
             // its windows' cobweb (services/Cobweb), in the icon's corner

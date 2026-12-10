@@ -1,285 +1,178 @@
-/* angelOS wallpaper / dark (GTK4) — generated */
+/* angelOS Desktop 10 / dark (GTK 4 / libadwaita) — generated (templates/gtk4-desktop10.css).
+   The Desktop 10 skin: Windows 10's flat controls in its greys over libadwaita — square grey
+   buttons with a 2 px outline under the pointer, fields with a 2 px frame that turns the accent
+   on focus, square menus and popovers with a hairline, the accent on selections; the header bar
+   in Windows' title colour, its buttons from templates/gtk4-decor-desktop10.css. */
 @import url("angelos-decor.css");
-@define-color accent_color #576db3;
-@define-color accent_bg_color #576db3;
-@define-color accent_fg_color #131622;
+@define-color accent_color #8764b8;
+@define-color accent_bg_color #8764b8;
+@define-color accent_fg_color #ffffff;
 @define-color destructive_bg_color #ff4f6d;
 @define-color destructive_fg_color #ffffff;
 @define-color error_bg_color #ff4f6d;
 @define-color error_fg_color #ffffff;
-@define-color window_bg_color #131622;
-@define-color window_fg_color #fafafa;
-@define-color view_bg_color #131622;
-@define-color view_fg_color #fafafa;
-@define-color headerbar_bg_color #141929;
-@define-color headerbar_fg_color #fafafa;
-@define-color headerbar_backdrop_color @window_bg_color;
-@define-color popover_bg_color #141929;
-@define-color popover_fg_color #fafafa;
-@define-color card_bg_color #141929;
-@define-color card_fg_color #fafafa;
-@define-color dialog_bg_color #131622;
-@define-color dialog_fg_color #fafafa;
-@define-color sidebar_bg_color #141929;
-@define-color sidebar_fg_color #fafafa;
+@define-color window_bg_color #101010;
+@define-color window_fg_color #ffffff;
+@define-color view_bg_color #101010;
+@define-color view_fg_color #ffffff;
+@define-color headerbar_bg_color #8764b8;
+@define-color headerbar_fg_color #aNaNaN;
+@define-color headerbar_backdrop_color #2b2b2b;
+@define-color popover_bg_color #1f1f1f;
+@define-color popover_fg_color #ffffff;
+@define-color card_bg_color #1f1f1f;
+@define-color card_fg_color #ffffff;
+@define-color dialog_bg_color #101010;
+@define-color dialog_fg_color #ffffff;
+@define-color sidebar_bg_color #1f1f1f;
+@define-color sidebar_fg_color #ffffff;
 @define-color theme_selected_bg_color @accent_bg_color;
 @define-color theme_selected_fg_color @accent_fg_color;
 @define-color theme_unfocused_selected_bg_color @accent_bg_color;
 @define-color theme_unfocused_selected_fg_color @accent_fg_color;
-@define-color overview_bg_color #141929;
-@define-color overview_fg_color #fafafa;
-@define-color secondary_sidebar_bg_color #131622;
-@define-color secondary_sidebar_fg_color #fafafa;
+@define-color overview_bg_color #1f1f1f;
+@define-color overview_fg_color #ffffff;
+@define-color secondary_sidebar_bg_color #101010;
+@define-color secondary_sidebar_fg_color #ffffff;
 :root {
-    --accent-color: #576db3;
-    --accent-bg-color: #576db3;
-    --accent-fg-color: #131622;
+    --accent-color: #8764b8;
+    --accent-bg-color: #8764b8;
+    --accent-fg-color: #ffffff;
     --destructive-bg-color: #ff4f6d;
     --destructive-fg-color: #ffffff;
     --error-bg-color: #ff4f6d;
     --error-fg-color: #ffffff;
     --error-color: #ff4f6d;
-    --window-bg-color: #131622;
-    --window-fg-color: #fafafa;
-    --view-bg-color: #131622;
-    --view-fg-color: #fafafa;
-    --headerbar-bg-color: #141929;
-    --headerbar-fg-color: #fafafa;
-    --popover-bg-color: #141929;
-    --popover-fg-color: #fafafa;
-    --card-bg-color: #141929;
-    --card-fg-color: #fafafa;
-    --dialog-bg-color: #131622;
-    --dialog-fg-color: #fafafa;
-    --sidebar-bg-color: #141929;
-    --sidebar-fg-color: #fafafa;
+    --window-bg-color: #101010;
+    --window-fg-color: #ffffff;
+    --view-bg-color: #101010;
+    --view-fg-color: #ffffff;
+    --headerbar-bg-color: #8764b8;
+    --headerbar-fg-color: #aNaNaN;
+    --headerbar-backdrop-color: #2b2b2b;
+    --popover-bg-color: #1f1f1f;
+    --popover-fg-color: #ffffff;
+    --card-bg-color: #1f1f1f;
+    --card-fg-color: #ffffff;
+    --dialog-bg-color: #101010;
+    --dialog-fg-color: #ffffff;
+    --sidebar-bg-color: #1f1f1f;
+    --sidebar-fg-color: #ffffff;
     --success-color: #57e3a2;
-    --warning-color: #909ecc;
+    --warning-color: #b19ad1;
     --window-radius: 0px;
 }
 
-/* Windows stay square in GTK: niri rounds every window by 4 px (templates/niri.kdl, it clips
-   them), so GTK, Qt and the rest meet the same corner. */
+/* Windows 10's windows are square (templates/niri-desktop10.kdl) */
 window {
     --window-radius: 0px;
 }
 
-/* angelOS pixel frames, like the shell's own boxes (PxBox): a 2 px outline whose corners step
-   in by one art pixel, and a 2 px bevel inside — light top-left, dark bottom-right on buttons,
-   the other way round on fields and pressed buttons. The outline is an image
-   (angelos-assets/frame-*.svg, drawn by scripts/gtk-live.py in the palette's edge colour) laid 4 px wide
-   over a 2 px border: the pixels outside the step fall on the border, where nothing is painted,
-   so what is behind shows and the corner looks round in pixels. Qt apps get the same frames
-   (scripts/qt-theme.py). */
-window,
-window.csd,
-window.solid-csd,
-headerbar,
-.titlebar,
-windowcontrols button,
-floating-sheet > sheet,
-dialog sheet,
-dialog sheet > outline,
-list,
-list > row,
-list.boxed-list > row,
-.navigation-sidebar > row,
-notebook,
-progressbar > trough,
-progressbar > trough > progress,
-scale > trough,
-scale > trough > highlight,
-checkbutton > check,
-switch,
-searchbar > revealer > box,
-.osd {
-    border-radius: 0;
-}
-
-button:not(.flat):not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill),
-splitbutton > button,
-menubutton:not(.flat) > button,
-popover > contents,
-tooltip,
-tooltip.background,
-switch > slider,
-scale > trough > slider {
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize),
+dropdown > button,
+combobox > button {
+    background-color: #333333;
+    background-image: none;
+    color: #ffffff;
     border: 2px solid transparent;
-    border-image: url("angelos-assets/v-77a825a4ea/frame-raised.svg") 4 / 4px stretch;
     border-radius: 0;
-    background-clip: padding-box;
     box-shadow: none;
 }
-headerbar button:not(.flat):not(.titlebutton):not(.link) {
-    border-image: url("angelos-assets/v-77a825a4ea/frame-raised.svg") 4 / 4px stretch;
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):hover,
+dropdown > button:hover {
+    border-color: #858585;
 }
-button:not(.flat):not(.titlebutton):not(.link):active,
-button:not(.flat):not(.titlebutton):not(.link):checked,
-splitbutton > button:active,
-menubutton > button:checked {
-    border-image: url("angelos-assets/v-77a825a4ea/frame-sunken.svg") 4 / 4px stretch;
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):active,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked {
+    background-color: #666666;
+    border-color: #666666;
+}
+button.suggested-action:not(.flat),
+button.default:not(.flat) {
+    background-color: #8764b8;
+    color: #ffffff;
+}
+button.flat,
+button.flat:hover,
+headerbar button:not(.close):not(.maximize):not(.minimize) {
+    border-radius: 0;
 }
 entry,
 spinbutton,
-list.boxed-list,
-.boxed-list,
-.card,
-switch,
-searchbar > revealer > box > entry {
-    border: 2px solid transparent;
-    border-image: url("angelos-assets/v-77a825a4ea/frame-sunken.svg") 4 / 4px stretch;
+.entry {
+    background-color: #1f1f1f;
+    color: #ffffff;
+    border: 2px solid #808080;
     border-radius: 0;
-    background-clip: padding-box;
     box-shadow: none;
-    outline-offset: -2px;
+    outline: none;
 }
-/* inside a spin button the box around the text and the buttons is the frame */
+entry:hover,
+spinbutton:hover {
+    border-color: #ffffff;
+}
+entry:focus-within,
+spinbutton:focus-within {
+    border-color: #8764b8;
+    outline: none;
+}
 spinbutton > text,
-spinbutton > button.up,
-spinbutton > button.down {
-    border-image: none;
-    border-style: none;
-    border-radius: 0;
-    box-shadow: none;
-}
-spinbutton > button.up,
-spinbutton > button.down {
-    border-left: 2px solid alpha(#fafafa, 0.2);
-    background-clip: padding-box;
-}
-scale > trough > slider {
-    min-width: 16px;
-    min-height: 16px;
-    margin: -8px;
-}
-switch > slider {
-    margin: 0;
-}
-
-/* ---- Nautilus (its own stylesheet: .nautilus-*; ours, the user's, wins on the same selector).
-   The header's buttons are a Win98 flat toolbar: no frame until the pointer is on one (raised),
-   pressed or on (sunken) — a row of half-visible bevels on a dark header read as broken frames.
-   The path bar is an address field: one sunken frame, the folders in it flat, the one under the
-   pointer tinted. Selection in the views in the theme's accent (Nautilus greys it out itself:
-   --accent-bg-color #959595 on its views), square cells and rows, a dashed rubber band.
-   The selectors repeat a class to outweigh the generic button frames above. */
-.nautilus-window.nautilus-window headerbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):not(.close):not(.maximize):not(.minimize) {
-    border: 2px solid transparent;
-    border-image: none;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-}
-.nautilus-window.nautilus-window headerbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):not(.close):not(.maximize):not(.minimize):hover {
-    border-image: url("angelos-assets/v-77a825a4ea/frame-raised.svg") 4 / 4px stretch;
-    background-color: #141929;
-    background-clip: padding-box;
-}
-.nautilus-window.nautilus-window headerbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):not(.close):not(.maximize):not(.minimize):active,
-.nautilus-window.nautilus-window headerbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):not(.close):not(.maximize):not(.minimize):checked {
-    border-image: url("angelos-assets/v-77a825a4ea/frame-sunken.svg") 4 / 4px stretch;
-    background-color: alpha(#576db3, 0.18);
-    background-clip: padding-box;
-}
-.nautilus-window.nautilus-window headerbar button:not(.close):not(.maximize):not(.minimize):disabled {
-    border-image: none;
-    background: none;
-}
-
-.nautilus-pathbar {
-    border: 2px solid transparent;
-    border-image: url("angelos-assets/v-77a825a4ea/frame-sunken.svg") 4 / 4px stretch;
-    border-radius: 0;
-    background-color: #131622;
-    color: #fafafa;
-    background-clip: padding-box;
-    box-shadow: none;
-}
-.nautilus-pathbar > scrolledwindow undershoot.left,
-.nautilus-pathbar > scrolledwindow undershoot.right {
-    border-radius: 0;
-}
-.nautilus-window .nautilus-pathbar.nautilus-pathbar.nautilus-pathbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill) {
+spinbutton > button,
+entry > text {
     border: none;
-    border-image: none;
-    border-radius: 0;
     box-shadow: none;
-    background: none;
-    margin: 2px 1px;
 }
-.nautilus-window .nautilus-pathbar.nautilus-pathbar.nautilus-pathbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):hover {
-    border-image: none;
-    background-color: alpha(#576db3, 0.18);
+popover > contents,
+popover.menu > contents,
+tooltip {
+    background-color: #2b2b2b;
+    border: 1px solid #3f3f3f;
+    border-radius: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
-.nautilus-window .nautilus-pathbar.nautilus-pathbar.nautilus-pathbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):active,
-.nautilus-window .nautilus-pathbar.nautilus-pathbar.nautilus-pathbar button:not(.titlebutton):not(.link):not(.image-text-button):not(.toggle-pill):checked {
-    border-image: none;
-    background-color: alpha(#576db3, 0.30);
-}
-.nautilus-path-button.current-dir label {
-    font-weight: bold;
-}
-.nautilus-path-button:drop(active) {
-    box-shadow: inset 0 0 0 2px #576db3;
-}
-
-.nautilus-list-view listview,
-.nautilus-grid-view gridview,
-.nautilus-network-view listview {
-    --accent-bg-color: #576db3;
-    --accent-fg-color: #131622;
-    --accent-color: #576db3;
-}
-.nautilus-grid-view gridview > child,
-.nautilus-grid-view .nautilus-view-cell,
-.nautilus-list-view columnview > listview > row,
-.nautilus-network-view listview > row,
+popover.menu modelbutton,
+popover.menu modelbutton:hover,
+list row,
 .navigation-sidebar > row,
-placessidebar row {
+.boxed-list,
+.card {
     border-radius: 0;
 }
-.nautilus-grid-view gridview > child:selected,
-.nautilus-list-view columnview > listview > row:selected,
-.nautilus-network-view listview > row:selected {
-    background-color: alpha(#576db3, 0.32);
-    color: #fafafa;
-}
-.nautilus-grid-view gridview > child:selected:focus-within,
-.nautilus-list-view columnview > listview > row:selected:focus-within {
-    background-color: alpha(#576db3, 0.45);
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+    background-color: #414141;
 }
 .navigation-sidebar > row:selected {
-    background-color: #576db3;
-    color: #131622;
+    background-color: alpha(#ffffff, 0.1);
+    box-shadow: inset 3px 0 #8764b8;
 }
-.navigation-sidebar > row:selected image {
-    color: #131622;
-}
-rubberband {
+scale > trough,
+progressbar > trough {
+    background-color: #808080;
     border-radius: 0;
-    border: 1px dashed #576db3;
-    background-color: alpha(#576db3, 0.15);
+    min-height: 2px;
 }
-.nautilus-grid-view:drop(active),
-.nautilus-list-view:drop(active),
-.nautilus-network-view:drop(active) {
-    box-shadow: inset 0 0 0 2px #576db3;
-}
-
-/* the status bar in the corner (what is selected, what loads) */
-.floating-bar {
-    border: 2px solid transparent;
-    border-image: url("angelos-assets/v-77a825a4ea/frame-raised.svg") 4 / 4px stretch;
+scale > trough > highlight,
+progressbar > trough > progress {
+    background-color: #8764b8;
     border-radius: 0;
-    background-color: #141929;
-    background-clip: padding-box;
+}
+scale > trough > slider {
+    min-width: 8px;
+    min-height: 24px;
+    margin: -11px -4px;
+    border-radius: 4px;
+    background-color: #8764b8;
     box-shadow: none;
 }
-
-/* the search field and the progress button */
-.nautilus-query-editor {
+checkbutton > check,
+check {
     border-radius: 0;
 }
-.nautilus-progress-indicator menubutton > button {
+scrollbar > range > trough > slider {
     border-radius: 0;
+    background-color: #4d4d4d;
+}
+scrollbar > range > trough > slider:hover {
+    background-color: #7a7a7a;
 }

@@ -26,9 +26,28 @@ Item {
     // the hell bar (BarItem): the circle's text colours; the calendar open is its state
     property bool barInk: false
     readonly property bool barOpen: pop.visible
+    activeFocusOnTab: Theme.desktop10
+    Accessible.role: Accessible.Button
+    Accessible.name: I18n.t("Календарь", "Calendar")
+    Accessible.focusable: true
+    Accessible.onPressAction: pop.toggle()
+    Keys.onPressed: event => {
+        if (Theme.desktop10 && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+            pop.toggle();
+            event.accepted = true;
+        }
+    }
 
-    implicitWidth: col.implicitWidth + Theme.u * (barInk ? 8 : 10)
-    implicitHeight: col.implicitHeight
+    Rectangle {
+        anchors.fill: parent
+        visible: Theme.desktop10 && (mouse.containsMouse || root.barOpen || root.activeFocus)
+        color: Theme.mix(Theme.face, root.barOpen ? Theme.accent : Theme.text, root.barOpen ? 0.26 : 0.10)
+        border.width: root.activeFocus ? 1 : 0
+        border.color: Theme.accent
+    }
+
+    implicitWidth: (d10.visible ? d10.implicitWidth : col.implicitWidth) + (Theme.desktop10 ? Theme.fit(6) : Theme.u * (barInk ? 8 : 10))
+    implicitHeight: d10.visible ? d10.implicitHeight : col.implicitHeight
 
     // stands still under a fullscreen game or the lock screen
     SystemClock {
@@ -37,8 +56,30 @@ Item {
         precision: Config.bar.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
+    // Desktop 10: Windows 10's two even lines, the time over the date ("9:02" / "08.12.2026"),
+    // the seconds and the date as Settings → Personalization → Taskbar sets them
+    Column {
+        id: d10
+        visible: Theme.desktop10 && !root.narrow
+        anchors.centerIn: parent
+        spacing: 0
+        PxText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: I18n.time(clock.date, Config.bar.showSeconds)
+            font.pixelSize: Math.max(Theme.sizeTiny, 12)
+            color: Theme.text
+        }
+        PxText {
+            visible: Config.desktop10Appearance.clockDate
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: Qt.formatDate(clock.date, I18n.english ? "M/d/yyyy" : "dd.MM.yyyy")
+            font.pixelSize: Math.max(Theme.sizeTiny, 12)
+            color: Theme.text
+        }
+    }
     Column {
         id: col
+        visible: !d10.visible
         anchors.centerIn: parent
         // the time; AM/PM (the 12-hour clock) small beside it, at the top like an index, so the
         // digits keep the line to themselves (the font's digits are all one width: the seconds
@@ -72,7 +113,7 @@ Item {
         PxText {
             visible: root.showDate
             anchors.horizontalCenter: parent.horizontalCenter
-            text: I18n.locale.toString(clock.date, I18n.english ? "ddd, MMM d" : "ddd d MMM")
+            text: I18n.locale.toString(clock.date, Theme.desktop10 ? Locale.ShortFormat : I18n.english ? "ddd, MMM d" : "ddd d MMM")
             kind: "tiny"
             dim: true
             color: root.barInk ? Theme.hellTextDim : Theme.textDim

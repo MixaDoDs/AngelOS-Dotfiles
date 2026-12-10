@@ -10,6 +10,7 @@ Item {
     readonly property bool p5: settingsSkin === "p5"
     // the filled part (a caller in another colour scheme passes its own, e.g. the Halo)
     property color fill: Theme.accent
+    property bool flatChrome: false
 
     property real from: 0
     property real to: 1
@@ -53,6 +54,16 @@ Item {
     Accessible.focusable: true
     Accessible.onIncreaseAction: nudge(1)
     Accessible.onDecreaseAction: nudge(-1)
+    Keys.enabled: activeFocusOnTab
+    Keys.onLeftPressed: nudge(-1)
+    Keys.onRightPressed: nudge(1)
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.activeFocusOnTab && root.activeFocus
+        color: "transparent"
+        border.color: Theme.accent
+    }
 
     // in a box marked fixedWidth (SettingRow's control column) no wider than it, as PxSegmented
     implicitWidth: parent && parent.fixedWidth === true ? Math.min(Theme.u * 110, parent.width) : Theme.u * 110
@@ -76,9 +87,11 @@ Item {
         anchors.right: valueLabel.visible ? valueLabel.left : parent.right
         anchors.rightMargin: valueLabel.visible ? Theme.u * 4 : 0
         anchors.verticalCenter: parent.verticalCenter
-        height: Theme.u * 6
+        height: root.flatChrome ? 4 : Theme.u * 6
+        flat: root.flatChrome || root.p5 || Theme.zine
+        outline: !root.flatChrome
         sunken: true
-        color: Theme.toneOf(root.settingsSkin, "sunken")
+        color: root.flatChrome ? Theme.edge : Theme.toneOf(root.settingsSkin, "sunken")
 
         Rectangle {
             x: 0
@@ -127,12 +140,15 @@ Item {
     PxBox {
         id: thumb
         visible: root.classicLike
-        width: Theme.u * 9
-        height: Theme.u * 12
+        width: root.flatChrome ? Theme.fit(5) : Theme.u * 9
+        height: root.flatChrome ? Theme.fit(10) : Theme.u * 12
+        flat: root.flatChrome || root.p5 || Theme.zine
+        outline: !root.flatChrome
         anchors.verticalCenter: track.verticalCenter
         x: track.x + root.frac * (track.width - width)
-        color: mouse.containsMouse || mouse.pressed ? Theme.toneOf(root.settingsSkin, "faceAlt") : Theme.toneOf(root.settingsSkin, "face")
+        color: root.flatChrome ? root.fill : mouse.containsMouse || mouse.pressed ? Theme.toneOf(root.settingsSkin, "faceAlt") : Theme.toneOf(root.settingsSkin, "face")
         PxIcon {
+            visible: !root.flatChrome
             anchors.centerIn: parent
             name: "heartSmall"
             pixel: Math.max(1, Theme.u - 1)

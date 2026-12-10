@@ -24,12 +24,15 @@ PxButton {
             "spacious": [3, 24, 14, 7]
         })
     readonly property var density: densities[Config.bar.trayDensity] || densities.normal
-    readonly property int cellSize: Theme.u * density[1]
-    readonly property int iconSize: Theme.u * density[2]
-    readonly property int cellGap: Theme.u * density[3]
-    readonly property int columns: density[0]
-    // the ones pinned to the bar (BarLayout "tray:<id>") stand there, not here
-    readonly property var loose: SystemTray.items.values.filter(t => !BarLayout.pinned(t))
+    // Desktop 10: Windows 10's overflow — 40 px cells with 16–20 px icons, as square a block as
+    // the icons make (up to five across), no gaps
+    readonly property int cellSize: Theme.desktop10 ? Math.max(40, Theme.fit(20)) : Theme.u * density[1]
+    readonly property int iconSize: Theme.desktop10 ? Math.max(18, Theme.fit(9)) : Theme.u * density[2]
+    readonly property int cellGap: Theme.desktop10 ? 0 : Theme.u * density[3]
+    readonly property int columns: Theme.desktop10 ? Math.max(1, Math.min(5, Math.ceil(Math.sqrt(loose.length)))) : density[0]
+    // the ones pinned to the bar (BarLayout "tray:<id>"; Desktop 10: the ones chosen for the
+    // taskbar, Desktop10Tray) stand there, not here
+    readonly property var loose: Theme.desktop10 ? Desktop10Tray.hidden : SystemTray.items.values.filter(t => !BarLayout.pinned(t))
     readonly property int rows: Math.ceil(loose.length / columns)
     readonly property real gridHeight: Math.max(0, rows * (cellSize + cellGap) - cellGap)
     compact: true
@@ -47,19 +50,22 @@ PxButton {
         BarPopup {
             id: popup
             panelId: "tray"
+            flatChrome: Theme.desktop10
             anchorItem: root
             above: root.above
             title: I18n.t("Системный трей", "System tray")
             icon: "layers"
-            contentWidth: Math.max(Theme.u * 80, root.columns * (root.cellSize + root.cellGap) - root.cellGap + Theme.u * 19)
-            contentHeight: Math.min(Theme.u * 130, Math.max(Theme.u * 26, root.gridHeight + Theme.u * 4))
+            contentWidth: Theme.desktop10 ? root.columns * root.cellSize : Math.max(Theme.u * 80, root.columns * (root.cellSize + root.cellGap) - root.cellGap + Theme.u * 19)
+            contentHeight: Theme.desktop10 ? Math.max(root.cellSize, root.gridHeight) : Math.min(Theme.u * 130, Math.max(Theme.u * 26, root.gridHeight + Theme.u * 4))
             Flickable {
                 id: viewport
                 anchors.fill: parent
                 contentWidth: width
                 clip: true
+                // (Desktop 10: the icons drag out of it; it scrolls only when they don't fit)
+                interactive: !Theme.desktop10 || contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
-                contentHeight: root.gridHeight + Theme.u * 2
+                contentHeight: root.gridHeight + (Theme.desktop10 ? 0 : Theme.u * 2)
                 Grid {
                     id: grid
                     width: parent.width
@@ -79,7 +85,7 @@ PxButton {
                                 // a name the icon theme lacks: ours, not the checkerboard
                                 source: StdIcon.safe(cell.modelData.icon, "application-x-executable")
                                 fallback: StdIcon.safe("", "application-x-executable")
-                                mode: cell.hovered ? "off" : Config.bar.trayTint
+                                mode: Theme.desktop10 || cell.hovered ? "off" : Config.bar.trayTint
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -99,6 +105,22 @@ PxButton {
                                     }
                                 }
                                 onWheel: w => cell.modelData.scroll(w.angleDelta.y, false)
+                            }
+                            // Desktop 10: dragged out of «^», it stands on the taskbar (Windows 10's)
+                            transform: Translate {
+                                x: cellDrag.active ? cellDrag.activeTranslation.x : 0
+                                y: cellDrag.active ? cellDrag.activeTranslation.y : 0
+                            }
+                            z: cellDrag.active ? 10 : 0
+                            DragHandler {
+                                id: cellDrag
+                                enabled: Theme.desktop10
+                                target: null
+                                onActiveChanged: if (!active && (Math.abs(activeTranslation.y) > root.cellSize * 0.8 || Math.abs(activeTranslation.x) > root.cellSize * 0.8)) {
+                                    Desktop10Tray.setOnTaskbar(cell.modelData, true);
+                                    if (!Desktop10Tray.hidden.length)
+                                        popup.visible = false;
+                                }
                             }
                         }
                     }

@@ -517,6 +517,8 @@ Singleton {
     // ctx: {screen, win (a niri window, the task's), uid (the widget's)}; an entry that has
     // nothing to do there (one monitor, no process) is left out
     function menu(target, ctx) {
+        if (Theme.desktop10 && target === "task" && ctx.win)
+            return desktop10WindowMenu(ctx);
         const l = layout(target);
         const quick = l.quick.map(id => build(target, id, ctx)).filter(x => !!x);
         let items = l.items.map(id => build(target, id, ctx)).filter(x => !!x);
@@ -544,6 +546,41 @@ Singleton {
             "quick": quick,
             "items": items
         };
+    }
+    function desktop10WindowMenu(ctx) {
+        const w = ctx.win;
+        const output = Niri.workspaceById(w.workspace_id)?.output || ctx.screen;
+        const items = [];
+        if (w.is_floating && !Minimize.isMinimized(w)) {
+            const layouts = SnapAssist.layoutsFor(Shell.screenByName(output));
+            const labels = [
+                [I18n.t("Левая половина", "Left half"), I18n.t("Правая половина", "Right half")],
+                [I18n.t("Верхний левый угол", "Top left"), I18n.t("Верхний правый угол", "Top right"),
+                 I18n.t("Нижний левый угол", "Bottom left"), I18n.t("Нижний правый угол", "Bottom right")]
+            ];
+            items.push({
+                "id": "snapWindow",
+                "label": I18n.t("Прикрепить окно", "Snap window"),
+                "children": layouts.reduce((entries, layout, group) => entries.concat(layout.map((zone, index) => ({
+                    "label": labels[group][index],
+                    "run": () => SnapAssist.snap(w.id, zone, layout, output)
+                }))), [])
+            });
+        }
+        const monitors = StartApps.monitorOutputs.filter(name => name !== output);
+        if (monitors.length && !Minimize.isMinimized(w))
+            items.push({
+                "id": "toMonitor",
+                "label": I18n.t("Переместить на монитор", "Move to monitor"),
+                "children": monitors.map(name => ({
+                    "label": name,
+                    "run": () => Niri.moveWindowToMonitor(w.id, name)
+                }))
+            });
+        if (w.app_id)
+            items.push(StartApps.monitorEntry(w.app_id), StartApps.taskPinEntry(w.app_id));
+        items.push({ "separator": true }, build("task", "close", ctx));
+        return { "quick": ["minimize", "maximize"].map(id => build("task", id, ctx)).filter(Boolean), "items": items };
     }
     // what is there only sometimes, not chosen: a window's cobweb, a widget's own settings
     function extras(target, ctx) {
@@ -917,6 +954,10 @@ Singleton {
     // and, again, back — only the ones it hid (a window minimized by hand before stays down), as
     // on Windows
     function showDesktop(screen) {
+        if (Theme.desktop10) {
+            Niri.action("ShowDesktop", { "output": screen || null, "full": true });
+            return;
+        }
         if (!Niri.nativeMinimize)
             return minimizeDesk(screen);
         Niri.request({

@@ -27,6 +27,8 @@ Singleton {
     signal arrived(var info)
     property var history: []     // plain objects, newest first
     readonly property int unread: history.filter(h => !h.read).length
+    // how many the history keeps: past 99 so the counters can say «99+» (Windows), not stop at the cap
+    readonly property int keep: 200
     readonly property string historyFile: Config.stateDir + "/notifications.json"
 
     // on air (OBS streams or records, whatever the stream mode says): a notification of an app
@@ -167,6 +169,11 @@ Singleton {
         history = history.filter(h => h.hid !== id);
         save();
     }
+    // an app's whole group (Desktop 10's action center: the group's cross)
+    function removeHistoryOf(app) {
+        history = history.filter(h => (h.appName || "") !== app);
+        save();
+    }
 
     // ---- the lock screen's stack (modules/lock/LockNotifs) ----
     // a history entry's live notification while its app keeps it (hid → Notification): "Open"
@@ -261,6 +268,7 @@ Singleton {
             const entry = {
                 "hid": Date.now() + "-" + n.id,
                 "appName": n.appName || "",
+                "desktopEntry": n.desktopEntry || "",
                 "summary": n.summary || "",
                 "body": n.body || "",
                 "icon": root.iconFor(n),
@@ -269,7 +277,7 @@ Singleton {
                 "read": false
             };
             if (!n.transient) {
-                root.history = [entry].concat(root.history).slice(0, 80);
+                root.history = [entry].concat(root.history).slice(0, root.keep);
                 root.save();
                 const l = Object.assign({}, root.live);
                 l[entry.hid] = n;
@@ -315,7 +323,7 @@ Singleton {
     Timer {
         id: saveTimer
         interval: 800
-        onTriggered: store.write(JSON.stringify(root.history.slice(0, 80)))
+        onTriggered: store.write(JSON.stringify(root.history.slice(0, root.keep)))
     }
     AsyncFile {
         id: store

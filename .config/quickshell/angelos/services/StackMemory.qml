@@ -43,7 +43,7 @@ Singleton {
     }
     function snap(key) {
         const wins = {};
-        for (const w of Niri.windows) {
+        for (const w of Niri.withLayouts(Niri.windows)) {
             const ws = Niri.workspaceById(w.workspace_id);
             const l = w.layout || {};
             wins[_key(w)] = {
@@ -194,7 +194,7 @@ Singleton {
             return false;
         let moved = false;
         if (_to !== "strip") {
-            for (const w of Niri.windows) {
+            for (const w of Niri.withLayouts(Niri.windows)) {
                 const s = _saved(_to, w);
                 const l = w.layout || {};
                 if (!s || s.min || w.is_minimized || !w.is_floating || !s.floating)
@@ -350,7 +350,7 @@ Singleton {
     // move its column to its old index, left to right); whether anything moved
     function _order() {
         const desks = {};
-        for (const w of Niri.windows) {
+        for (const w of Niri.withLayouts(Niri.windows)) {
             const s = _saved(_to, w);
             const l = w.layout || {};
             if (!s || s.min || w.is_minimized || w.is_floating || !(s.col > 0) || !l.pos_in_scrolling_layout)

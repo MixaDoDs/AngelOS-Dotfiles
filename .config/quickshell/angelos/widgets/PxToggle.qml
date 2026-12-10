@@ -8,6 +8,7 @@ Item {
     id: root
 
     property bool checked: false
+    property bool flatChrome: false
     // the flip just made, shown until the owner's binding answers (as PxSlider): `checked` is
     // never assigned — that cut the binding, and a switch whose service refused or failed
     // stayed flipped as if it were saved. Not taken within 2 s: the truth shows again
@@ -35,6 +36,22 @@ Item {
     Accessible.focusable: true
     Accessible.onPressAction: flip()
     Accessible.onToggleAction: flip()
+    Keys.enabled: activeFocusOnTab
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+            if (!e.isAutoRepeat)
+                flip();
+            e.accepted = true;
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        z: 1
+        visible: root.activeFocusOnTab && root.activeFocus
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
+    }
 
     // Long labels wrap instead of running off a narrow page (the grimoire's right
     // page): inside a box marked `fixedWidth` (SettingRow's control slot, PxGroup's
@@ -49,6 +66,8 @@ Item {
         return Infinity;
     }
 
+    // Desktop 10: «On» / «Off» beside the switch, as Windows 10's
+    readonly property string shownText: text !== "" ? text : flatChrome && Theme.desktop10 ? (shown ? I18n.t("Вкл.", "On") : I18n.t("Откл.", "Off")) : ""
     implicitWidth: track.width + (label.visible ? label.implicitWidth + Theme.u * 5 : 0)
     implicitHeight: Math.max(track.height, label.implicitHeight)
     width: Math.max(track.width, Math.min(implicitWidth, room))
@@ -86,9 +105,9 @@ Item {
     }
     PxBox {
         id: track
-        visible: root.settingsSkin === "classic"
-        width: root.mac ? GoldenGate.px(38) : root.p5 ? p5Row.implicitWidth : Theme.u * 26
-        height: root.mac ? GoldenGate.px(22) : root.p5 ? p5Row.implicitHeight : Theme.u * 13
+        visible: root.settingsSkin === "classic" && !root.flatChrome
+        width: root.flatChrome ? Theme.fit(22) : root.mac ? GoldenGate.px(38) : root.p5 ? p5Row.implicitWidth : Theme.u * 26
+        height: root.flatChrome ? Theme.fit(11) : root.mac ? GoldenGate.px(22) : root.p5 ? p5Row.implicitHeight : Theme.u * 13
         anchors.verticalCenter: parent.verticalCenter
         sunken: true
         color: root.shown ? Theme.mix(Theme.sunken, Theme.accent, 0.55) : Theme.sunken
@@ -113,6 +132,26 @@ Item {
                 fill: root.shown ? "#ffffff" : Theme.lo
                 ink: root.shown ? Theme.edge : Theme.textDim
             }
+        }
+    }
+
+    Rectangle {
+        visible: root.flatChrome
+        width: track.width
+        height: track.height
+        anchors.verticalCenter: parent.verticalCenter
+        radius: height / 2
+        color: root.shown ? Theme.accent : "transparent"
+        border.width: root.shown ? 0 : Theme.desktop10 ? 2 : 1
+        border.color: Theme.textDim
+        Rectangle {
+            width: parent.height - 8
+            height: width
+            radius: width / 2
+            y: 4
+            x: root.shown ? parent.width - width - 4 : 4
+            color: root.shown ? Theme.inkOn(Theme.accent) : Theme.text
+            Behavior on x { NumberAnimation { duration: Motion.ms(140) } }
         }
     }
 
@@ -174,8 +213,8 @@ Item {
 
     PxText {
         id: label
-        visible: root.text !== ""
-        text: root.text
+        visible: root.shownText !== ""
+        text: root.shownText
         width: Math.min(implicitWidth, Math.max(0, root.width - track.width - Theme.u * 5))
         wrapMode: Text.Wrap
         anchors.left: track.right

@@ -24,7 +24,7 @@ Item {
         onStatusChanged: if (status === Image.Error && !root.failed)
             root.failed = true
         sourceSize: Qt.size(root.size, root.size)
-        smooth: false
+        smooth: Theme.desktop10
         asynchronous: true
         visible: root.mode === "off"
     }

@@ -36,6 +36,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             readonly property int u: Theme.u
+            readonly property bool desktop10: Theme.desktop10
             readonly property string dir: Quickshell.env("XDG_RUNTIME_DIR") + "/angel-niri/preview"
             // from 1: the pictures of the last time at once, so the cards look like their windows
             // from the first frame (on angel-niri the windows themselves are gone by then)
@@ -51,7 +52,7 @@ Scope {
                     return [];
                 // left to right as they stand, then top to bottom
                 const key = w => {
-                    const l = w.layout || {};
+                    const l = Niri.layoutOf(w) || {};
                     const p = l.tile_pos_in_workspace_view;
                     const s = l.pos_in_scrolling_layout;
                     return p ? [p[0], p[1]] : s ? [s[0] * 10000, s[1]] : [0, 0];
@@ -135,13 +136,14 @@ Scope {
                 return out;
             }
             function sizeOf(w) {
-                const s = w && w.layout ? w.layout.tile_size : null;
+                const l = Niri.layoutOf(w);
+                const s = l ? l.tile_size : null;
                 return s && s[0] > 0 && s[1] > 0 ? [s[0], s[1]] : [800, 600];
             }
             // the cards' room: under the desks, a title line under each card
             // never more than ~0.45 of a window: a card that nearly fills the screen loses the
             // sense of an overview (the owner, 25.10)
-            readonly property var cells: grid(ids.map(id => sizeOf(winById(id))), stage.width, stage.height - u * 12, u * 16, 0.45)
+            readonly property var cells: grid(ids.map(id => sizeOf(winById(id))), stage.width, stage.height - u * 12, u * 16, desktop10 ? 0.65 : 0.45)
 
             // pictures: every window of this monitor once as it opens, the desk shown each second
             function snap(list) {
@@ -233,15 +235,16 @@ Scope {
             Item {
                 anchors.fill: parent
                 focus: true
+                activeFocusOnTab: win.desktop10
                 Keys.onPressed: e => {
                     const n = win.ids.length;
                     if (e.key === Qt.Key_Escape)
                         win.leave();
                     else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && win.sel >= 0 && win.sel < n)
                         win.focusAndLeave(win.ids[win.sel]);
-                    else if (n && (e.key === Qt.Key_Right || e.key === Qt.Key_Down || e.key === Qt.Key_Tab))
+                    else if (n && (e.key === Qt.Key_Right || e.key === Qt.Key_Down || !win.desktop10 && e.key === Qt.Key_Tab))
                         win.sel = (win.sel + 1) % n;
-                    else if (n && (e.key === Qt.Key_Left || e.key === Qt.Key_Up || e.key === Qt.Key_Backtab))
+                    else if (n && (e.key === Qt.Key_Left || e.key === Qt.Key_Up || !win.desktop10 && e.key === Qt.Key_Backtab))
                         win.sel = (win.sel - 1 + n) % n;
                     else
                         return;
@@ -262,19 +265,27 @@ Scope {
             }
 
             // ---- the desks ----
-            readonly property real deskW: Math.round(Math.min(width * 0.12, u * 110))
+            readonly property real deskW: desktop10 ? Theme.fit(70) : Math.round(Math.min(width * 0.12, u * 110))
             readonly property real deskH: Math.round(deskW * height / Math.max(1, width))
             property int dropDesk: -1          // the desk under a dragged card (-2: the "+")
             // angel-niri's Desktop keeps no empty desk at the end: a new one comes from "+" (a click
             // goes there, a window dropped on it goes along); the last desk empty, it is there
-            readonly property bool plus: WindowConfig.newDeskShown(output)
+            readonly property bool plus: desktop10 ? Niri.nativeMinimize : WindowConfig.newDeskShown(output)
             function openDesk(windowId) {
-                Niri.openSpareDesk(win.output, windowId);
+                if (desktop10)
+                    Mission.desktop10Desks.createDesk(output, windowId);
+                else
+                    Niri.openSpareDesk(output, windowId);
             }
             // the clean desk 0 above desk 1 (angel-niri, Niri.zeroDesk): first in the strip; a
             // window dropped on it makes it desk 1 (niri puts a new desk 0 above)
             readonly property var zero: Niri.zeroDesk(output)
             function deskAt(x, y) {
+                if (desktop10) {
+                    const p = deskStrip.mapFromItem(contentItem, x, y);
+                    if (p.x < 0 || p.y < 0 || p.x >= deskStrip.width || p.y >= deskStrip.height)
+                        return -1;
+                }
                 if (zeroTile.visible) {
                     const p = zeroTile.mapFromItem(win.contentItem, x, y);
                     if (p.x >= 0 && p.y >= 0 && p.x < zeroTile.width && p.y < zeroTile.height)
@@ -293,12 +304,34 @@ Scope {
                 }
                 return -1;
             }
+            Flickable {
+                id: deskStrip
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.round(win.u * 8 - (1 - win.progress) * (height + win.u * 8))
+                width: win.desktop10 ? Math.min(deskRow.width, win.width - win.u * 16) : deskRow.width
+                height: deskRow.height
+                contentWidth: deskRow.width
+                contentHeight: height
+                clip: win.desktop10
+                interactive: win.desktop10 && contentWidth > width
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                WheelHandler {
+                    enabled: deskStrip.interactive
+                    onWheel: e => {
+                        const delta = e.angleDelta.x || e.angleDelta.y;
+                        deskStrip.contentX = Math.max(0, Math.min(deskStrip.contentWidth - deskStrip.width, deskStrip.contentX - delta));
+                        e.accepted = true;
+                    }
+                }
+            }
             // serp-skin: the wallpaper for the liquid glass, and the strip's island
             SerpBackdrop {
                 id: serpMissionBack
                 origin: Qt.point(0, 0)
             }
             SGlass {
+                parent: deskStrip.contentItem
                 visible: Serp.on
                 anchors.fill: deskRow
                 anchors.margins: -Serp.px(12)
@@ -309,14 +342,13 @@ Scope {
             }
             Row {
                 id: deskRow
+                parent: deskStrip.contentItem
                 // serp-skin: its labels in the skin's font and colours; as before otherwise
                 readonly property string settingsSkin: Serp.on ? "goldengate" : Theme.settingsSkinFor(win.contentItem)
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(win.u * 8 - (1 - win.progress) * (height + win.u * 8))
                 spacing: win.u * 6
                 Item {
                     id: zeroTile
-                    visible: !!win.zero
+                    visible: !win.desktop10 && !!win.zero
                     width: win.deskW
                     height: win.deskH + win.u * 10
                     readonly property bool hot: !!win.zero && win.dropDesk === win.zero.id || zeroArea.containsMouse
@@ -387,9 +419,9 @@ Scope {
                             width: win.deskW
                             height: win.deskH
                             color: Serp.on ? "transparent" : win.dropDesk === deskTile.modelData.id ? Theme.accent : Theme.face  // serp-skin
-                            edgeColor: deskTile.current ? Theme.accent : Theme.edge
+                            edgeColor: deskTile.current ? Theme.accent : win.desktop10 ? Theme.menuBorder : Theme.edge
                             outline: !Serp.on  // serp-skin
-                            flat: Serp.on || Theme.zine  // serp-skin
+                            flat: win.desktop10 || Serp.on || Theme.zine  // serp-skin
                             SerpMissionTile {  // serp-skin
                                 visible: Serp.on
                                 anchors.fill: parent
@@ -432,7 +464,7 @@ Scope {
                                 }
                             }
                             PxIcon {
-                                visible: deskTile.list.length === 0 && !Serp.on  // serp-skin
+                                visible: deskTile.list.length === 0 && !win.desktop10 && !Serp.on  // serp-skin
                                 anchors.centerIn: parent
                                 name: "plus"
                                 pixel: win.u * 2
@@ -449,11 +481,31 @@ Scope {
                             color: Serp.on ? Serp.text : "#ffffff"  // serp-skin
                             font.bold: deskTile.current
                         }
-                        MouseArea {
+                        DeskHit {
                             anchors.fill: deskBox
+                            Accessible.name: win.deskName(deskTile.modelData)
                             onClicked: {
                                 const id = deskTile.modelData.id;
                                 win.leave("desk", () => Niri.focusWorkspace(id));
+                            }
+                        }
+                        PxButton {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            visible: win.desktop10 && win.desks.length > 1
+                            flatChrome: true
+                            compact: true
+                            icon: "close"
+                            Accessible.name: I18n.t("Закрыть ", "Close ") + win.deskName(deskTile.modelData)
+                            Keys.onEscapePressed: win.leave()
+                            onClicked: {
+                                const id = deskTile.modelData.id;
+                                win.leave("desk", () => Mission.desktop10Desks.closeDesk(win.output, id));
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                z: -1
+                                color: Theme.menuSurface
                             }
                         }
                     }
@@ -470,7 +522,7 @@ Scope {
                         color: Serp.on ? "transparent" : win.dropDesk === -2 || plusArea.containsMouse ? Theme.accent : Theme.face  // serp-skin
                         edgeColor: Theme.edge
                         outline: !Serp.on  // serp-skin
-                        flat: Serp.on || Theme.zine  // serp-skin
+                        flat: win.desktop10 || Serp.on || Theme.zine  // serp-skin
                         SerpMissionTile {  // serp-skin
                             visible: Serp.on
                             anchors.fill: parent
@@ -494,13 +546,40 @@ Scope {
                         text: I18n.t("Новый стол", "New desk")
                         color: Serp.on ? Serp.text : "#ffffff"  // serp-skin
                     }
-                    MouseArea {
+                    DeskHit {
                         id: plusArea
+                        Accessible.name: I18n.t("Новый стол", "New desk")
                         anchors.fill: plusBox
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: win.leave("desk", () => win.openDesk())
                     }
+                }
+            }
+
+            component DeskHit: MouseArea {
+                id: hit
+                activeFocusOnTab: win.desktop10
+                Accessible.ignored: !win.desktop10
+                Accessible.role: Accessible.Button
+                Accessible.onPressAction: clicked(null)
+                Keys.onEscapePressed: win.leave()
+                Keys.onPressed: e => {
+                    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+                        hit.clicked(null);
+                        e.accepted = true;
+                    }
+                }
+                onActiveFocusChanged: if (activeFocus && deskStrip.interactive) {
+                    const x = mapToItem(deskStrip.contentItem, 0, 0).x;
+                    deskStrip.contentX = Math.max(x + width - deskStrip.width, Math.min(x, deskStrip.contentX));
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    visible: hit.activeFocus
+                    color: "transparent"
+                    border.color: Theme.accent
                 }
             }
 
@@ -510,7 +589,7 @@ Scope {
                 x: win.u * 16
                 // serp-skin: the titles in the skin's font; as before otherwise
                 readonly property string settingsSkin: Serp.on ? "goldengate" : Theme.settingsSkinFor(win.contentItem)
-                y: deskRow.y + win.deskH + win.u * 24
+                y: deskStrip.y + win.deskH + win.u * 24
                 width: win.width - win.u * 32
                 height: win.height - y - win.u * 16
 
@@ -531,7 +610,7 @@ Scope {
                         // where the window stands on the screen, caught as the card appears
                         property var from: null
                         Component.onCompleted: {
-                            const l = w && w.layout;
+                            const l = Niri.layoutOf(w);
                             const p = l && l.tile_pos_in_workspace_view;
                             const s = win.sizeOf(w);
                             from = p ? {

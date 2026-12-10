@@ -1173,9 +1173,13 @@ CatPage {
         name: "game"
         title: I18n.t("Игра", "The game")
         icon: "heart"
-        present: !Config.game.enabled
+        present: !Config.game.enabled || Theme.desktop10
+        CatNote {
+            present: Theme.desktop10
+            text: I18n.t("В теме Windows 10 игра приостановлена. Прогресс сохранён и продолжится в оригинальной теме angelOS.", "The game is paused in the Windows 10 theme. Progress is saved and continues in the original angelOS theme.")
+        }
         CatButton {
-            present: !Config.game.enabled
+            present: !Config.game.enabled && !Theme.desktop10
             label: I18n.t("Игра выключена", "The game is off")
             hint: I18n.t("angelOS без ангела, демоницы и новеллы. Включишь — ангел снова в углу.", "angelOS without the angel, the demon or the novel. Switch it on and she's back.")
             icon: "heart"

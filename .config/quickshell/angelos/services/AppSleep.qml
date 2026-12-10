@@ -17,6 +17,10 @@ Singleton {
     property var asleep: []          // [{app, how: "sleep" | "nap", units}]
     readonly property bool wanted: Config.ready && Config.windows.appSleep
 
+    readonly property var backgroundApps: Config.windows.backgroundApps || []
+    onBackgroundAppsChanged: if (daemon.running)
+        daemon.write(JSON.stringify({"background_apps": backgroundApps}) + "\n")
+
     function wake() {
         if (daemon.running)
             daemon.write("wake\n");
@@ -26,7 +30,7 @@ Singleton {
         id: daemon
         running: root.wanted
         stdinEnabled: true
-        command: ["python3", "-u", Quickshell.shellDir + "/scripts/app-sleep.py", "--after", String(Config.windows.appSleepMin || 15), "--never", Config.windows.appSleepNever || ""]
+        command: ["python3", "-u", Quickshell.shellDir + "/scripts/app-sleep.py", "--after", String(Config.windows.appSleepMin || 15), "--never", Config.windows.appSleepNever || "", "--background-apps", JSON.stringify(root.backgroundApps)]
         property real startedAt: 0
         onRunningChanged: {
             if (running)

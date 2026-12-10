@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import "Icons.js" as Icons
 import "IconSets.js" as IconSets
+import "Win10Icons.js" as Win10Icons
 
 // Pixel-art icon rendered from an ASCII bitmap (see Icons.js).
 Image {
@@ -18,7 +19,8 @@ Image {
     property real exactPixel: 0
     readonly property real _px: exactPixel > 0 ? exactPixel : pixel
     property bool hollow: false
-    property color ink: Theme.dark ? Theme.toneOf(root.settingsSkin, "text") : Theme.toneOf(root.settingsSkin, "edge")
+    // (Desktop 10: Windows' glyphs in the text colour, light or dark)
+    property color ink: Theme.desktop10 || Theme.dark ? Theme.toneOf(root.settingsSkin, "text") : Theme.toneOf(root.settingsSkin, "edge")
     property color fill: Theme.accent
     property color fill2: Theme.accent2
     property color fill3: Theme.accent3
@@ -59,11 +61,15 @@ Image {
         "r": Theme.hex(bad)
     }, palette || {}), hollow)
 
-    source: _svg.url
-    width: Math.round(_svg.width * (_alt ? _alt.px : _px))
-    height: Math.round(_svg.height * (_alt ? _alt.px : _px))
+    // Desktop 10: Windows' own line icons (Fluent System Icons) for the names that have one
+    readonly property string desktop10LineIcon: Theme.desktop10 && !(bitmap && bitmap.length) ? Win10Icons.fromPixel(name) : ""
+    source: desktop10LineIcon ? Win10Icons.url(desktop10LineIcon, Theme.hex(ink)) : _svg.url
+    // (Windows' icons are square: the bitmap's longer side)
+    readonly property int _lineSide: Math.round(Math.max(_svg.width, _svg.height) * _px)
+    width: desktop10LineIcon ? _lineSide : Math.round(_svg.width * (_alt ? _alt.px : _px))
+    height: desktop10LineIcon ? _lineSide : Math.round(_svg.height * (_alt ? _alt.px : _px))
     sourceSize: Qt.size(width, height)
-    smooth: false
+    smooth: desktop10LineIcon !== ""
     mipmap: false
     cache: true
     // an icon whose source changes (the cat's frames) lost a frame while the next one loaded,

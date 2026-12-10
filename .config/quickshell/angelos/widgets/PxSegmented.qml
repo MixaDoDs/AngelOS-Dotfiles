@@ -11,6 +11,8 @@ Flow {
     property var currentValue
     property real buttonWidthLimit: 0
     property bool balanceFour: false
+    property bool keyboard: false
+    property bool flatChrome: false
     signal activated(var value)
 
     spacing: Theme.u * 2
@@ -41,6 +43,8 @@ Flow {
         model: root.model
         PxButton {
             required property var modelData
+            activeFocusOnTab: root.keyboard
+            flatChrome: root.flatChrome
             maxWidth: root.buttonWidthLimit
             width: root.balancedWidth > 0 ? root.balancedWidth : implicitWidth
             text: modelData.label || ""

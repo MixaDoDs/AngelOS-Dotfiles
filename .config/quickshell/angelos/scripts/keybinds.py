@@ -38,17 +38,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keyprofile  # noqa: E402
 
 CONFIG = Path.home() / ".config/niri/config.kdl"
-PROFILE = keyprofile.current()          # "pixel" | "macos" | "" (a config from before profiles)
+PROFILE = keyprofile.current()          # "pixel" | "macos" | "desktop10" | "" (a config from before profiles)
 KEYBINDS = keyprofile.path()            # the profile in front
 BACKUPS = Path.home() / ".local/state/angelos/backups"
 MY_SECTION = "// ─── angelOS: мои хоткеи (Настройки → Горячие клавиши) ───"
-THEMES = {"pixel": "пиксельная тема", "macos": "тема macOS (Golden Gate)"}
+THEMES = {"pixel": "пиксельная тема", "macos": "тема macOS (Golden Gate)", "desktop10": "Рабочий стол 10"}
 # other files with binds, read-only here: (path, section, read after the profile?). Files niri
 # reads after the profile (config.kdl's include order) replace a key of it — their keys can't be
 # given to a bind here; the common file is read before it
-EXTRA = ([(CONFIG.parent / "cfg/keybinds-common.kdl", "Общие для обеих тем (cfg/keybinds-common.kdl)", False),
+EXTRA = ([(CONFIG.parent / "cfg/keybinds-common.kdl", "Общие для всех тем (cfg/keybinds-common.kdl)", False),
           # a binds block written by hand into the selector: both themes, read after the profile
-          (keyprofile.SELECTOR, "Свои, для обеих тем (cfg/keybinds.kdl, правятся в файле)", True)] if PROFILE else []) + [
+          (keyprofile.SELECTOR, "Свои, для всех тем (cfg/keybinds.kdl, правятся в файле)", True)] if PROFILE else []) + [
     (CONFIG.parent / "cfg/angelos-windows.kdl", "angelOS: Alt+Tab, лупа, мелок (Настройки → Окна, Клавиатура и мышь)", True),
     (CONFIG.parent / "angelos.kdl", "angelOS: сгенерировано темой", True),
     (CONFIG.parent / "cfg/angelos-laptop.kdl", "angelOS: клавиши ноутбука и Mod+P (Настройки → Клавиатура → Клавиши ноутбука)", True),

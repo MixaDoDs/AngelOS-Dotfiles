@@ -157,7 +157,7 @@ Scope {
                             anchors.leftMargin: win.u * 2
                             anchors.verticalCenter: parent.verticalCenter
                             implicitSize: win.u * 8
-                            source: card.app ? Quickshell.iconPath(card.app.icon, "") : ""
+                            source: card.app ? Theme.iconPath(card.app.icon, "") : ""
                             visible: source.toString() !== ""
                         }
                         PxText {

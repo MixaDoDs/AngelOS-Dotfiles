@@ -39,6 +39,8 @@ Loader {
             item.hpad = Qt.binding(() => root.dense ? Theme.u * 2 : -1);
         if (item && item.barInk !== undefined)
             item.barInk = Qt.binding(() => root.hellBar);
+        if (item && item.flatChrome !== undefined)
+            item.flatChrome = Qt.binding(() => Theme.desktop10);
         if (item && item.barGrid !== undefined)
             item.barGrid = Qt.binding(() => root.gridded);
     }
@@ -53,10 +55,14 @@ Loader {
     Layout.fillWidth: vertical ? wid === "tasks" : (fillTasks || centered) && wid === "tasks"
     Layout.fillHeight: vertical && fillTasks && wid === "tasks" && Config.bar.tasksWidth !== "compact"
     // compact "Windows": grows only as far as its buttons need, the next widgets follow right after (issue #16)
-    Layout.maximumWidth: !vertical && wid === "tasks" && (centered || (fillTasks && Config.bar.tasksWidth === "compact")) && item ? Math.max(Theme.u * 16, item.naturalWidth) : Number.POSITIVE_INFINITY
-    Layout.minimumWidth: !vertical && wid === "tasks" ? Theme.u * 16 : !vertical && gridded && !!section ? section.cell : vertical && gridded && !!bar ? bar.itemHeight : -1
+    readonly property real _maxWidth: !vertical && wid === "tasks" && (centered || (fillTasks && !Theme.desktop10 && Config.bar.tasksWidth === "compact")) && item ? Math.max(Theme.u * 16, item.naturalWidth) : Number.POSITIVE_INFINITY
+    // Desktop 10: the notification area's icons stand close, as Windows 10's (a narrow cell each)
+    readonly property bool d10Narrow: Theme.desktop10 && !vertical && !!bar && (wid === "tray" || wid.startsWith("tray:") || ["wired", "wifi", "bluetooth", "battery", "volume"].includes(wid))
+    readonly property int d10NarrowW: !!bar ? Math.max(24, Math.round(bar.itemHeight * 0.6)) : 0
+    Layout.minimumWidth: d10Narrow ? d10NarrowW : !vertical && wid === "tasks" ? Theme.u * 16 : !vertical && gridded && !!section ? section.cell : vertical && gridded && !!bar ? bar.itemHeight : -1
     // upright: the keys as wide as the bar's cell, one under another
-    Layout.preferredWidth: vertical ? (gridded && wid !== "tasks" && !!bar ? bar.itemHeight : -1) : wid === "tasks" ? (centered && item ? Math.max(Theme.u * 16, item.naturalWidth) : fillTasks ? Theme.u * 16 : Theme.u * 120) : hellBar && iconOnly ? bar.itemHeight : gridded && iconOnly && !!section ? section.cell : -1
+    Layout.maximumWidth: d10Narrow ? d10NarrowW : _maxWidth
+    Layout.preferredWidth: d10Narrow ? d10NarrowW : vertical ? (gridded && wid !== "tasks" && !!bar ? bar.itemHeight : -1) : wid === "tasks" ? (centered && item ? Math.max(Theme.u * 16, item.naturalWidth) : fillTasks ? Theme.u * 16 : Theme.u * 120) : hellBar && iconOnly ? bar.itemHeight : gridded && iconOnly && !!section ? section.cell : -1
     Layout.minimumHeight: vertical && wid === "tasks" ? Theme.u * 16 : vertical && gridded && !!section ? section.cell : -1
     // the hell bar: every widget as tall as the bar's cell, so the state plates are one height
     Layout.preferredHeight: vertical ? (wid === "tasks" ? ((fillTasks && Config.bar.tasksWidth !== "compact") || !item ? Theme.u * 16 : Math.max(Theme.u * 16, item.naturalHeight)) : -1) : tall || hellBar || gridded ? bar.itemHeight : -1
@@ -65,11 +71,13 @@ Loader {
     // once hidden during a track change, both can otherwise stay hidden.
     visible: {
         if (wid === "tasks")
-            return Config.bar.showWindows;
+            return Theme.desktop10 || Config.bar.showWindows;
         // Desktop has no desk strip on the bar: the desks are in Mission Control (Mod+W)
         if (wid === "workspaces")
             return !WindowConfig.floatAll;
         // network indicators show only where there is such hardware
+        if (wid === "layout" && Theme.desktop10)
+            return Niri.keyboardLayouts.length > 1 || CapsLock.on;
         if (wid === "wifi")
             return Wifi.available && Wifi.hasWifi && Config.network.showWifi;
         if (wid === "bluetooth")
@@ -111,7 +119,7 @@ Loader {
     // unread count, the volume…). A plugin only when it gives a barTip (some draw their own).
     // Gone when its panel opens or a button goes down.
     readonly property string tipText: {
-        if (!item || !(Theme.win10 || (bar && bar.pixelBar)) || hellBar || vertical)
+        if (!item || !(Theme.desktop10 || Theme.win10 || (bar && bar.pixelBar)) || hellBar || vertical)
             return "";
         if (item.barTip !== undefined)
             return String(item.barTip || "");
@@ -157,6 +165,10 @@ Loader {
         switch (wid) {
         case "start":
             return startC;
+        case "desktop10-search":
+            return searchC;
+        case "desktop10-mission":
+            return missionC;
         case "workspaces":
             return wsC;
         case "tasks":
@@ -210,6 +222,23 @@ Loader {
         }
     }
     Component {
+        id: searchC
+        Desktop10SearchButton {
+            screenName: root.bar.screenName
+            barWindow: root.bar.barWindow
+        }
+    }
+    Component {
+        id: missionC
+        PxButton {
+            icon: "layout-dashboard"
+            Accessible.name: I18n.t("Обзор задач", "Task View")
+            flatChrome: true
+            checked: Mission.shown && Mission.screenName === root.bar.screenName
+            onClicked: Mission.toggle(root.bar.screenName)
+        }
+    }
+    Component {
         id: wsC
         Workspaces {
             screenName: root.bar.screenName
@@ -221,8 +250,8 @@ Loader {
             screenName: root.bar.screenName
             above: root.bar.above
             pixelBar: root.bar.pixelBar
-            iconsOnly: root.bar.compact || root.vertical || !Config.bar.taskLabels
-            visible: Config.bar.showWindows
+            iconsOnly: Theme.desktop10 || root.bar.compact || root.vertical || !Config.bar.taskLabels
+            visible: Theme.desktop10 || Config.bar.showWindows
         }
     }
     Component {
@@ -297,6 +326,7 @@ Loader {
     Component {
         id: bellC
         Bell {
+            screenName: root.bar.screenName
             above: root.bar.above
         }
     }

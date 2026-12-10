@@ -5,6 +5,7 @@ import "A11y.js" as A11y
 
 Item {
     id: root
+    property bool desktop10Search: false
     // inside the P5 settings window: its colours (Theme.tone)
     readonly property bool p5: settingsSkin === "p5"
 
@@ -58,9 +59,17 @@ Item {
         border.width: 1
         border.color: GoldenGate.separator
     }
+    Rectangle {
+        visible: root.desktop10Search
+        anchors.fill: parent
+        radius: 5
+        color: Theme.sunken
+        border.width: input.activeFocus ? 2 : 1
+        border.color: input.activeFocus ? Theme.accent : Theme.edge
+    }
     PxBox {
         anchors.fill: parent
-        visible: root.classicLike
+        visible: root.classicLike && !root.desktop10Search
         color: Theme.toneOf(root.settingsSkin, "sunken")
         edgeColor: input.activeFocus ? Theme.accent : Theme.toneOf(root.settingsSkin, "edge")
     }
@@ -107,8 +116,8 @@ Item {
         readonly property bool script: Theme.scriptWindows.length > 0 && Theme.scriptWindows.includes(Window.window)
         font.family: script ? Theme.fontScript : root.mac ? (Serp.on ? Serp.font : Theme.macFont) : root.kind === "title" ? Theme.fontTitle : Theme.fontBody  // serp-skin
         font.pixelSize: script ? Theme.scriptPx(root.kind === "title" ? Theme.sizeTitle : Theme.sizeBody) : root.mac ? GoldenGate.px(root.kind === "title" ? 15 : 13) : root.kind === "title" ? Theme.sizeTitle : Theme.sizeBody
-        font.hintingPreference: root.mac ? Font.PreferVerticalHinting : Font.PreferFullHinting
-        renderType: script || root.mac ? Text.QtRendering : Text.NativeRendering
+        font.hintingPreference: root.mac || Theme.desktop10 ? Font.PreferVerticalHinting : Font.PreferFullHinting
+        renderType: script || root.mac || Theme.desktop10 ? Text.QtRendering : Text.NativeRendering
         echoMode: root.password ? TextInput.Password : TextInput.Normal
         passwordCharacter: "♥"
         selectByMouse: true

@@ -34,6 +34,10 @@ Singleton {
 
     property bool shown: false
     property string screenName: ""
+    readonly property Desktop10Desks desktop10Desks: Desktop10Desks {
+        niri: Niri
+        minimized: Minimize
+    }
     onShownChanged: if (shown)
         Achievements.note("explore", "mission")
     // asked to close: the window plays its way out, then calls close()

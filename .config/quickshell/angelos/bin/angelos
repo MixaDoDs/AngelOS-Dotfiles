@@ -22,11 +22,12 @@
 #   editor (a window of the shell; web: the same as a page in a browser) and its MCP server
 #   angelos author status|fetch|login — the author's own tools (the chapter editor), only for
 #   the GitHub account with access to the author's private repository; gh keeps the login
+#   angelos recovery — the last startup failure and its outcome
 #   angelos rescue — the shell did not start: the reason from the log, another try, the way back
 #   to before the last update. Opens by itself in a terminal after five failed starts in a minute
 #   angelos setup — the setup wizard again (full screen, with Close); `angelos setup skip` — out of the
 #   first-run wizard at once, also from a text console (Ctrl+Alt+F3) when it is broken
-#   angelos keys [status] | pixel | macos | sync — the niri key profile of a theme (cfg/keybinds-*.kdl):
+#   angelos keys [status] | pixel | macos | desktop10 | sync — the niri key profile of a theme (cfg/keybinds-*.kdl):
 #   it follows `angelos settingsSkin …` by itself while the shell runs; sync = the one settings.json asks for
 #   angelos grab <url> | grabAudio <url> — one video link (or its sound) through yt-dlp into ~/Downloads;
 #   angelos discord <file> — a video squeezed under Discord's limit onto the Halo's shelf
@@ -69,6 +70,7 @@ CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/angelos"
 RUN_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/angelos"
 UNIT="${ANGELOS_UNIT:-angelos.service}"   # another name only for tests
 UNIT_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$UNIT"
+RECOVERY_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/angelos/qs-recovery"
 
 # Renderer for the shell only (Settings → System → Rendering, file ~/.config/angelos/renderer):
 #   auto   — Qt's OpenGL; on NVIDIA with Qt < 6.12 the patched wayland-egl plugin
@@ -128,6 +130,21 @@ shell_env() {
 }
 
 qs_bin() { command -v qs 2>/dev/null || echo "$HOME/.local/bin/qs"; }
+recovery() { python3 "$SHELL_DIR/scripts/qs-recovery.py" "$@"; }
+
+# Use the active snapshot's path only on its own display. Quickshell's -c and -p both
+# keep the display filter, so a command from a nested session cannot hit the main desk.
+qs_shell() {
+  command="$1"; shift
+  if {
+    IFS= read -r copy_pid && IFS= read -r copy_display && IFS= read -r copy_path
+  } 2>/dev/null <"$RUN_DIR/qs-recovery/active-copy" &&
+     { [ "$copy_display" = "${WAYLAND_DISPLAY:-}" ] || [ "${1:-}" = --any-display ]; } &&
+     kill -0 "$copy_pid" 2>/dev/null; then
+    exec "$(qs_bin)" -p "$copy_path" "$command" "$@"
+  fi
+  exec "$(qs_bin)" -c angelos "$command" "$@"
+}
 
 # ---- systemd user service: the shell comes back when it dies ----
 # Off with `echo off > ~/.config/angelos/service` (then plain setsid, as before).
@@ -210,35 +227,53 @@ failed_start() {
 }
 
 case "$1" in
-  ""|help|-h|--help) sed -n '2,16p' "$0"; exec qs -c angelos ipc show ;;
+  ""|help|-h|--help) sed -n '2,16p' "$0"; qs_shell ipc show ;;
   cover)
-    # the cover while the shell comes up (extras/boot-cover): the service runs it before each start
+    # the cover while the shell comes up (extras/boot-cover): run starts it before Quickshell
     # (a restart, a crash, the login); the new shell touches $RUN_DIR/cover-ready and it goes.
     # `echo off > ~/.config/angelos/cover` turns it off
     [ "$(cat "$CONF_DIR/cover" 2>/dev/null | tr -cd 'a-z')" = off ] && exit 0
     [ -n "${WAYLAND_DISPLAY:-}" ] || exit 0
-    p=$(cat "$RUN_DIR/cover.pid" 2>/dev/null)
-    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then exit 0; fi
     d="$RUN_DIR/boot-cover"
+    p=$(cat "$RUN_DIR/cover.pid" 2>/dev/null)
+    if [ -n "$p" ] && { tr '\0' '\n' <"/proc/$p/cmdline" | grep -Fxq -- "$d"; } 2>/dev/null; then
+      recovery message refresh
+      exit 0
+    fi
+    recovery message
     mkdir -p "$d" && cp -f "$SHELL_DIR/extras/boot-cover/shell.qml" "$SHELL_DIR/modules/halo/HaloCat.js" "$d/" || exit 0
     rm -f "$RUN_DIR/cover-ready"
-    ANGELOS_COVER_READY="$RUN_DIR/cover-ready" ANGELOS_COVER_LOOK="${XDG_CACHE_HOME:-$HOME/.cache}/angelos/cover-look.json" \
+    ANGELOS_COVER_READY="$RUN_DIR/cover-ready" ANGELOS_COVER_LOOK="$HOME/.cache/angelos/cover-look.json" \
+      ANGELOS_COVER_MESSAGE="$RUN_DIR/qs-recovery/cover-message.json" \
       setsid "$(command -v qs || echo "$HOME/.local/bin/qs")" -p "$d" -n </dev/null >/dev/null 2>&1 &
     echo $! >"$RUN_DIR/cover.pid"
     exit 0 ;;
   run)
+    selected="$SHELL_DIR"
+    if [ "${ANGELOS_SERVICE:-}" = 1 ]; then
+      prepared=$(recovery begin) && [ -n "$prepared" ] && selected="$prepared"
+      rm -f "$RUN_DIR/cover-ready" "$RUN_DIR/qs-recovery/active-copy"
+      # systemd kills processes spawned by ExecStartPre before it runs ExecStart.
+      "$0" cover
+      # systemd must see the actual crash instead of Quickshell exec'ing itself in place.
+      export QS_DISABLE_CRASH_HANDLER=1
+      recovery ready "$$" "$(qs_bin)" </dev/null &
+    fi
     shell_env
     # under the service, a watchdog for a shell that stops answering (see guard below)
     if [ "${ANGELOS_SERVICE:-}" = 1 ] && [ "$(cat "$CONF_DIR/guard" 2>/dev/null | tr -cd 'a-z')" != off ]; then
       "$0" guard "$$" </dev/null &
     fi
-    exec qs -c angelos -n ;;
+    if [ "$selected" != "$SHELL_DIR" ]; then
+      printf '%s\n' "$$" "${WAYLAND_DISPLAY:-}" "$selected" >"$RUN_DIR/qs-recovery/active-copy"
+      echo "angelOS Recovery: starting the last working shell copy" >&2
+      exec "$(qs_bin)" -p "$selected" -n
+    fi
+    exec "$(qs_bin)" -c angelos -n ;;
   # A hung main thread (2026-10-01: a Qt socket notifier spun on a closed fd, the
   # shell froze and flooded its log in /run at ~6 MB/s) answers no IPC, so even
   # `angelos quit` cannot stop it. Three missed probes in a row (about 15 s)
-  # → SIGABRT: Quickshell writes a crash report with the stack and the log tail
-  # (~/.cache/quickshell/crashes, `angelos report`) and starts itself again in the
-  # same process. Off with `echo off > ~/.config/angelos/guard`.
+  # → SIGABRT: the service records this as a hang and starts a fresh process. Off with `echo off > ~/.config/angelos/guard`.
   # A machine short of CPU, disk or memory (a build, a game starting) slows a healthy shell and its
   # probes alike, and a restart only adds to that (#128, #140): about a minute then, not 15 s. Why it
   # aborted goes to the journal: the pressure, the main thread and the render threads.
@@ -336,6 +371,7 @@ case "$1" in
       if [ "$misses" -ge "$limit" ]; then
         threads
         echo "angelOS guard: pid $pid has not answered IPC for ~$((misses * 5)) s, SIGABRT (a hang, not a crash: crash report + restart); pressure:$why; threads:$seen" >&2
+        recovery hang
         kill -ABRT "$pid" 2>/dev/null
         misses=0 last_cpu=""
         sleep "$first"
@@ -376,6 +412,7 @@ case "$1" in
         exit 1
       fi
     fi
+    recovery retry
     # the cover first, so the old shell's going is under it too (the service's ExecStartPre then
     # finds it up and leaves it be)
     "$0" cover
@@ -408,6 +445,7 @@ case "$1" in
     kill -TERM "$2" 2>/dev/null ;;
   # ExecStopPost: helpers left behind by a hard kill (their parent is gone)
   reap)
+    recovery record "${SERVICE_RESULT:-success}" "${EXIT_STATUS:-}"
     failed_start
     # programs left turned down by hell's circles (services/AppDuck) get their volume back
     python3 "$SHELL_DIR/scripts/duck-restore.py" 2>/dev/null
@@ -421,7 +459,7 @@ case "$1" in
       # who asked is gone with the shell; instant replay and the timelapse: left running, the
       # next shell starts its own and two record the screen); anything else in here is left alone
       case "$cmd" in
-        *"$SHELL_DIR/scripts/"*|*"$SHELL_DIR/plugins/"*|cava\ *angelos*|*/cava\ *angelos*|\
+        *"$SHELL_DIR/scripts/"*|*"$SHELL_DIR/plugins/"*|*"$RECOVERY_STATE"/snapshot-*/scripts/*|*"$RECOVERY_STATE"/snapshot-*/plugins/*|cava\ *angelos*|*/cava\ *angelos*|\
         gpu-screen-recorder\ *|*/gpu-screen-recorder\ *|\
         wlsunset\ *|*/wlsunset\ *|*"gdbus monitor --system --dest org.freedesktop.login1"*|*systemd-inhibit\ *--who=angelOS*|\
         "udevadm monitor --udev --subsystem-match=usb/usb_device --property "*|\
@@ -442,7 +480,7 @@ case "$1" in
     n="$(find "${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/crashes" -mindepth 1 -maxdepth 1 -newer "$RUN_DIR" 2>/dev/null | wc -l)"
     [ "$n" = 0 ] || echo "crashes this login: $n (angelos report packs them)"
     exit 0 ;;
-  log)     exec qs -c angelos log -f ;;
+  log)     qs_shell log -f ;;
   # the author's two repositories (owner/admin-sync.sh; nothing without owner/):
   #   status        public main on GitHub, the public commit the private admin repo carries, owner/ changed
   #   admin         bring admin to GitHub's main + this owner/ (also after an owner/-only change)
@@ -459,17 +497,20 @@ case "$1" in
     esac ;;
   report)  shift; exec python3 "$SHELL_DIR/scripts/report.py" "$@" ;;
   # the shell did not start: why, another try, back to before the last update (scripts/rescue.sh)
+  recovery)
+    if [ "${2:-}" = --log ]; then recovery log; else recovery status; fi ;;
+  ipc) shift; qs_shell ipc "$@" ;;
   rescue)  shift; exec bash "$SHELL_DIR/scripts/rescue.sh" "$@" ;;
   perf)    shift; exec python3 "$SHELL_DIR/scripts/perf.py" "$@" ;;
   # the circles' demons from the author's sheets (~/Pictures/angelos-sprites/<circle>/)
   sprites) shift; [ $# -gt 0 ] || set -- skins; exec python3 "$SHELL_DIR/scripts/sprite-rig.py" "$@" ;;
   switch)  shift; exec python3 "$SHELL_DIR/scripts/switch.py" "$@" ;;
   sddm)    shift; [ $# -gt 0 ] || set -- status; exec python3 "$SHELL_DIR/scripts/sddm-theme.py" "$@" ;;
-  settings) exec qs -c angelos ipc call angelos settings "${2:-}" ;;
+  settings) qs_shell ipc call angelos settings "${2:-}" ;;
   browser) exec python3 "$SHELL_DIR/scripts/default-apps.py" open-browser ;;
   files)   shift; exec python3 "$SHELL_DIR/scripts/default-apps.py" open-files "$@" ;;
   setup)
-    [ $# -eq 1 ] && exec qs -c angelos ipc call angelos setup
+    [ $# -eq 1 ] && qs_shell ipc call angelos setup
     shift
     exec python3 "$SHELL_DIR/scripts/setup-cli.py" "$@" ;;
   voice)
@@ -513,14 +554,17 @@ case "$1" in
   open)
     # the launcher, the clipboard, the session menu, Mission Control (niri's keys): the shell's socket, else qs ipc
     what="$(printf '%s' "${2:-launcher}" | tr -cd 'a-z')"
-    case "$what" in launcher|clipboard|session|mission) ;; *) echo "open launcher|clipboard|session|mission" >&2; exit 2 ;; esac
+    case "$what" in launcher|clipboard|session|mission|search|actions) ;; *) echo "open launcher|clipboard|session|mission|search|actions" >&2; exit 2 ;; esac
     sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/angelos/ctl.sock"
     if [ -S "$sock" ] && command -v socat >/dev/null 2>&1 && printf 'open %s\n' "$what" | socat -t1 - "UNIX-CONNECT:$sock" 2>/dev/null | grep -q '^ok'; then
       exit 0
     fi
     # Mission Control (Mod+W) without the shell: niri's own overview
     [ "$what" = mission ] && exec niri msg action toggle-overview
-    exec qs -c angelos ipc call angelos "$what" ;;
+    # Desktop 10's search and action center through qs ipc while the socket is down
+    if [ "$what" = search ]; then qs_shell ipc call angelos startText ""; exit; fi
+    if [ "$what" = actions ]; then qs_shell ipc call angelos panel desktop10-actions ""; exit; fi
+    qs_shell ipc call angelos "$what" ;;
   alttab)
     # Alt+Tab through the shell's switcher (niri's binds from Settings → Windows), ⌘Tab (apps)
     # and ⌘` (appwin) of the Golden Gate skin's Mac keys; niri's "previous window" as a
@@ -539,7 +583,7 @@ case "$1" in
     # the wallpaper editor, a window of the shell (services/WallStudio)
     pic="${3:-}"
     [ -n "$pic" ] && pic="$(realpath -- "$pic" 2>/dev/null || printf '%s' "$pic")"
-    exec qs -c angelos ipc call angelos studio "${2:-edit}${pic:+ $pic}" ;;
+    qs_shell ipc call angelos studio "${2:-edit}${pic:+ $pic}" ;;
   scene)
     # which parts of a wallpaper come alive: the scene editor (`angelos scene edit [picture]`, a window of the shell,
     # scripts/scene-editor) and its MCP server for Claude (`angelos scene mcp`: the author's, owner/scene-editor)
@@ -549,7 +593,7 @@ case "$1" in
         # the editor is a window of the shell (services/SceneEditor)
         pic="${3:-}"
         [ -n "$pic" ] && pic="$(realpath -- "$pic" 2>/dev/null || printf '%s' "$pic")"
-        exec qs -c angelos ipc call angelos scene "${2:-edit}${pic:+ $pic}" ;;
+        qs_shell ipc call angelos scene "${2:-edit}${pic:+ $pic}" ;;
       web)  shift; shift; exec python3 "$ed/scene-editor.py" "$@" ;;   # the same as a page in a browser window
       mcp)  [ -f "$SHELL_DIR/owner/scene-editor/scene-mcp.py" ] || { echo "the scene's MCP server is the author's tool (angelos author)" >&2; exit 1; }
             exec python3 "$SHELL_DIR/owner/scene-editor/scene-mcp.py" ;;
@@ -564,40 +608,40 @@ case "$1" in
       exit 1
     fi
     shift
-    exec qs -c angelos ipc call angelos novel "$*" ;;
-  motion) exec qs -c angelos ipc call angelos motion "${2:-status}" ;;
-  laptop)  shift; exec qs -c angelos ipc call angelos laptop "$*" ;;
-  cobweb)  shift; exec qs -c angelos ipc call angelos cobweb "$*" ;;
-  peripherals) shift; exec qs -c angelos ipc call angelos peripherals "${*:-list}" ;;
+    qs_shell ipc call angelos novel "$*" ;;
+  motion) qs_shell ipc call angelos motion "${2:-status}" ;;
+  laptop)  shift; qs_shell ipc call angelos laptop "$*" ;;
+  cobweb)  shift; qs_shell ipc call angelos cobweb "$*" ;;
+  peripherals) shift; qs_shell ipc call angelos peripherals "${*:-list}" ;;
   devices)
     # the devices' driver: the shell's side (status) through IPC, the rest is the helper itself
     shift
     case "${1:-list}" in
-      status|restore|failed|mouse|state|open) exec qs -c angelos ipc call angelos devices "$*" ;;
+      status|restore|failed|mouse|state|open) qs_shell ipc call angelos devices "$*" ;;
       *) exec python3 "$SHELL_DIR/scripts/devices.py" "$@" ;;
     esac ;;
-  apps)    shift; exec qs -c angelos ipc call angelos apps "$*" ;;
-  preset|presets) shift; exec qs -c angelos ipc call angelos preset "$*" ;;
+  apps)    shift; qs_shell ipc call angelos apps "$*" ;;
+  preset|presets) shift; qs_shell ipc call angelos preset "$*" ;;
   vault|passwords)
     # the first sign-in and the CLI's install are a terminal's business (scripts/vault.py)
     case "${2:-}" in
       install|login) shift; exec python3 "$SHELL_DIR/scripts/vault.py" "$@" ;;
     esac
-    shift; exec qs -c angelos ipc call angelos vault "$*" ;;
+    shift; qs_shell ipc call angelos vault "$*" ;;
   spell|spelling)
     # `angelos spell check < text` works without the shell
     case "${2:-}" in
       check|langs) shift; exec python3 "$SHELL_DIR/scripts/spell.py" "$@" ;;
     esac
-    shift; exec qs -c angelos ipc call angelos spell "$*" ;;
+    shift; qs_shell ipc call angelos spell "$*" ;;
   autostart) shift; exec python3 "$SHELL_DIR/scripts/autostart.py" "$@" ;;
   programs) shift; exec python3 "$SHELL_DIR/scripts/programs.py" "$@" ;;
   updates) shift; exec python3 "$SHELL_DIR/scripts/updates-cli.py" "$@" ;;
   keys)
     case "${2:-status}" in
       status|sync|init|path) exec python3 "$SHELL_DIR/scripts/keyprofile.py" "${2:-status}" ;;
-      pixel|macos) exec python3 "$SHELL_DIR/scripts/keyprofile.py" apply "$2" ;;
-      *) echo "angelos keys [status] | pixel | macos | sync" >&2; exit 2 ;;
+      pixel|macos|desktop10) exec python3 "$SHELL_DIR/scripts/keyprofile.py" apply "$2" ;;
+      *) echo "angelos keys [status] | pixel | macos | desktop10 | sync" >&2; exit 2 ;;
     esac ;;
   author)
     # the author's tools (the chapter editor, owner/): status | fetch | login — only for a
@@ -607,21 +651,21 @@ case "$1" in
   game)
     # the game: off | on | calm on|off | status | reset (+ dev: circle, scene, sin, outcome, try)
     shift
-    exec qs -c angelos ipc call angelos game "$*" ;;
+    qs_shell ipc call angelos game "$*" ;;
   ach|achievements)
     # the achievements: status | list | events | check | validate | streak (+ owner/dev: grant,
     # revoke, toast <id> [hell|heaven], note <event> [key] [n], reset [counts])
     shift
-    exec qs -c angelos ipc call angelos ach "$*" ;;
+    qs_shell ipc call angelos ach "$*" ;;
   wellbeing|screentime)
     # screen time and breaks: status | water | unwater | test eyes|move|water|limit | clear
     shift
-    exec qs -c angelos ipc call angelos wellbeing "$*" ;;
+    qs_shell ipc call angelos wellbeing "$*" ;;
   diary)
     # the Angel's diary: open [page] | close | list | validate | status | watch
     # (+ owner/dev: read-reset, preview on|off, away [min], back, trust [reset])
     shift
-    exec qs -c angelos ipc call angelos diary "$*" ;;
+    qs_shell ipc call angelos diary "$*" ;;
   debug)
     # the game's debug panel, the author's only (owner/debug, after `angelos author login`):
     # open | close | toggle | snapshot | restore | restart | tab <id> | status;
@@ -631,7 +675,7 @@ case "$1" in
       [ -f "$SHELL_DIR/owner/debug/theme-cycles.py" ] || { echo "owner only" >&2; exit 1; }
       shift; exec python3 "$SHELL_DIR/owner/debug/theme-cycles.py" "$@"
     fi
-    exec qs -c angelos ipc call angelos debug "$*" ;;
+    qs_shell ipc call angelos debug "$*" ;;
   chalk)
     # the chalk (niri's Mod+Alt+left button: on when pressed, off when let go): the shell's socket, else qs ipc
     what="$(printf '%s' "${2:-off}" | tr -cd 'a-z')"
@@ -639,7 +683,7 @@ case "$1" in
     if [ -S "$sock" ] && command -v socat >/dev/null 2>&1 && printf 'chalk %s\n' "$what" | socat -t1 - "UNIX-CONNECT:$sock" 2>/dev/null | grep -q '^ok'; then
       exit 0
     fi
-    exec qs -c angelos ipc call angelos chalk "$what" ;;
+    qs_shell ipc call angelos chalk "$what" ;;
   lens)
     # the lens at the pointer (niri keys Mod+Alt+= / - / 0): the shell's socket, else qs ipc
     what="$(printf '%s' "${2:-toggle}" | tr -cd 'a-z')"
@@ -647,48 +691,48 @@ case "$1" in
     if [ -S "$sock" ] && command -v socat >/dev/null 2>&1 && printf 'lens %s\n' "$what" | socat -t1 - "UNIX-CONNECT:$sock" 2>/dev/null | grep -q '^ok'; then
       exit 0
     fi
-    exec qs -c angelos ipc call angelos lens "$what" ;;
+    qs_shell ipc call angelos lens "$what" ;;
   share)
     # Quick Share: `angelos share <files…>` / `angelos share --text "…"` — the sheet with LocalSend devices nearby
     shift
-    if [ "${1:-}" = "--text" ]; then shift; exec qs -c angelos ipc call angelos shareText "$*"; fi
+    if [ "${1:-}" = "--text" ]; then shift; qs_shell ipc call angelos shareText "$*"; fi
     list=""
     for f in "$@"; do p="$(realpath -- "$f" 2>/dev/null)" && list="$list$p
 "; done
-    exec qs -c angelos ipc call angelos share "$list" ;;
+    qs_shell ipc call angelos share "$list" ;;
   shots)
     # the screenshot editor: `angelos shots [picture]` (none: the newest shot)
-    exec qs -c angelos ipc call angelos shotEdit "$([ -n "${2:-}" ] && realpath -- "$2")" ;;
+    qs_shell ipc call angelos shotEdit "$([ -n "${2:-}" ] && realpath -- "$2")" ;;
   phonelink)
     # the real phone's window (services/PhoneLink): KDE Connect + adb/scrcpy
-    exec qs -c angelos ipc call angelos phonelink ;;
+    qs_shell ipc call angelos phonelink ;;
   wallpicker)
     # the wallpaper picker (services/WallPicker), as Mod+Ctrl+W opens it
-    exec qs -c angelos ipc call angelos wallpicker ;;
+    qs_shell ipc call angelos wallpicker ;;
   keysheet)
     # the shortcut sheet (services/KeySheet), as Mod+/ opens it
-    exec qs -c angelos ipc call angelos keysheet ;;
+    qs_shell ipc call angelos keysheet ;;
   pin)
     # a picture pinned over the windows (services/ShotPins): `angelos pin <picture>`
     [ -n "${2:-}" ] || { echo "angelos pin <picture>" >&2; exit 2; }
-    exec qs -c angelos ipc call angelos shotPin "$(realpath -- "$2")" ;;
+    qs_shell ipc call angelos shotPin "$(realpath -- "$2")" ;;
   quicklook)
     # Quick Look: `angelos quicklook <file>`
-    exec qs -c angelos ipc call angelos quicklook "$(realpath -- "${2:-.}")" ;;
+    qs_shell ipc call angelos quicklook "$(realpath -- "${2:-.}")" ;;
   convert)
     # the conversion ring over files: `angelos convert <files…>` (also Shift + right click in Strata)
     shift
     list=""
     for f in "$@"; do p="$(realpath -- "$f" 2>/dev/null)" && list="$list$p
 "; done
-    exec qs -c angelos ipc call angelos convert "$list" ;;
+    qs_shell ipc call angelos convert "$list" ;;
   discord)
     # videos squeezed under Discord's limit, onto the shelf: `angelos discord <files…>`
     shift
-    for f in "$@"; do qs -c angelos ipc call angelos discord "$(realpath -- "$f")"; done ;;
+    for f in "$@"; do (qs_shell ipc call angelos discord "$(realpath -- "$f")"); done ;;
   circle)
     # the old name of `capture` (the screenshot overlay); a shell started before it existed: the old OCR
-    out="$(qs -c angelos ipc call angelos circle 2>&1)"
+    out="$(qs_shell ipc call angelos circle 2>&1)"
     case "$out" in
       *"not found"*|*"No running"*|*"no running"*) exec "$HOME/.local/bin/niri-ocr" ;;
     esac
@@ -697,16 +741,16 @@ case "$1" in
     # follow angelOS: one line per event (stream, awake, realm, character, circle, locked,
     # idle, theme, dnd, angelSaid); a signal name narrows it; `angelos eventsNow` = the state now
     shift
-    [ $# -gt 0 ] && exec qs -c angelos ipc listen events "$@"
+    [ $# -gt 0 ] && qs_shell ipc listen events "$@"
     # all of them: a listener per signal, each line as "<signal> <value>"
     trap 'kill 0' INT TERM
     for sig in stream awake realm character circle locked idle theme dnd angelSaid; do
-      qs -c angelos ipc listen events "$sig" | sed -u "s/^/$sig /" &
+      qs_shell ipc listen events "$sig" | sed -u "s/^/$sig /" &
     done
     wait ;;
   privacy)
     # the dotfiles' tool: it works without the shell too
     shift; exec "$HOME/.local/bin/niri-cast-privacy" "$@" ;;
-  eventsNow) exec qs -c angelos ipc call events now ;;
-  *)       exec qs -c angelos ipc call angelos "$@" ;;
+  eventsNow) qs_shell ipc call events now ;;
+  *)       qs_shell ipc call angelos "$@" ;;
 esac

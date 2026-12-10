@@ -36,7 +36,7 @@ import "../novel/NovelCore.js" as Core
 Singleton {
     id: root
 
-    readonly property bool enabled: Config.game.enabled !== false
+    readonly property bool enabled: Config.game.enabled !== false && Config.settingsUi.skin !== "desktop10"
     readonly property bool calm: Motion.calm
     readonly property string file: Config.dir + "/save.json"
     property bool ready: false
@@ -865,7 +865,7 @@ Singleton {
         return on ? "on" : "off";
     }
     // switched off some other way (settings.json edited, the setup wizard): the same
-    onEnabledChanged: if (!enabled && ready) {
+    onEnabledChanged: if (!enabled && ready && Config.settingsUi.skin !== "desktop10") {
         if (player.character === "demon")
             Angel.leaveNow();
         Novel.stopScene();
