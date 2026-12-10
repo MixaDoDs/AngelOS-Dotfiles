@@ -177,7 +177,7 @@ install_discord_shield() {
   local scripts="$HOME_DIR/.local/share/wireplumber/scripts/angelos"
   local conf="$HOME_DIR/.config/wireplumber/wireplumber.conf.d"
   [[ -f "$src/discord-shield.lua" ]] || return 0
-  wireplumber --version 2>/dev/null | grep -q 'libwireplumber 0\.5' || return 0
+  grep -q 'libwireplumber 0\.5' <<<"$(wireplumber --version 2>/dev/null)" || return 0
   mkdir -p -- "$scripts" "$conf"
   ln -sfn -- "$src/discord-shield.lua" "$scripts/discord-shield.lua"
   ln -sfn -- "$src/90-angelos-discord-shield.conf" "$conf/90-angelos-discord-shield.conf"

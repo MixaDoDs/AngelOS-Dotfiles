@@ -113,7 +113,7 @@ check_syntax() {
     if bash -n "$file"; then pass "shell syntax: $rel"; else fail "shell syntax: $rel"; fi
   done < <(find "$ROOT" -type f \( -name '*.sh' -o -path "$ROOT/.local/bin/*" -o -name .install \) \
              -not -path "$ROOT/.git/*" -print0 | while IFS= read -r -d '' f; do
-               head -n1 "$f" | grep -qE '^#!.*(bash|sh)$' && printf '%s\0' "$f"; done)
+               grep -qE '^#!.*(bash|sh)$' <<<"$(head -n1 "$f")" && printf '%s\0' "$f"; done)
 
   if python3 - "$ROOT" <<'PY'
 import ast, pathlib, sys

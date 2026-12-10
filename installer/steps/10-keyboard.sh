@@ -34,7 +34,7 @@ kb_valid_code() {
   local code="$1" lst=/usr/share/X11/xkb/rules/evdev.lst
   [[ "$code" =~ ^[a-z][a-z0-9_]{1,15}$ ]] || return 1
   [[ -r "$lst" ]] || return 0   # cannot verify against the XKB database
-  awk '/^! layout/{f=1;next} /^!/{f=0} f{print $1}' "$lst" | grep -qx -- "$code"
+  grep -qx -- "$code" < <(awk '/^! layout/{f=1;next} /^!/{f=0} f{print $1}' "$lst")
 }
 
 # Turn "1 2 de" / "us,ru" into a clean comma list. Prints it, returns 1 on error.

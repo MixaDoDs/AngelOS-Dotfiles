@@ -127,7 +127,7 @@ pacman_install() {
                 "Не поставились: ${PKG_FAILED[*]}  →  sudo pacman -S ${PKG_FAILED[*]}  (он скажет почему)")"
   fi
   # angelOS Meta tap reads the keyboards via evdev (issue #6); the group applies after re-login
-  [[ "$DESKTOP_SHELL" == angelos ]] && ! id -nG "$(id -un)" | grep -qw input && sudo usermod -aG input "$(id -un)" || true
+  [[ "$DESKTOP_SHELL" == angelos ]] && ! grep -qw input <<<"$(id -nG "$(id -un)")" && sudo usermod -aG input "$(id -un)" || true
   # the same group may make a virtual mouse (mouse-coalesce in games): /dev/uinput is root's alone
   # unless a rule says so (Steam brings one; without Steam nothing did)
   # Bluetooth comes with angelOS (bluez) but a fresh system leaves its service off: the bar's
