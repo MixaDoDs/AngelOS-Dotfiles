@@ -68,6 +68,8 @@ Singleton {
             return I18n.t("Фон", "Background");
         if (desktop10 && o.id === "theme")
             return I18n.t("Оформление", "Appearance");
+        if (desktop10 && o.id === "theme-glass")
+            return I18n.t("Значки и подписи", "Icons and labels");
         if (desktop10 && o.id === "windows" && o.ru === "Окна")
             return I18n.t("Многозадачность", "Multitasking");
         if (Angel.demon && o.ruHell)
@@ -75,6 +77,8 @@ Singleton {
         return I18n.t(o.ru, o.en);
     }
     function hint(o) {
+        if (desktop10 && o && o.id === "theme-glass")
+            return I18n.t("стиль значков, цвет папок, подписи окон", "icon style, folder colour, window labels");
         return o && o.hintRu ? I18n.t(o.hintRu, o.hintEn || o.hintRu) : "";
     }
     // plugins with a settings page of their own (Plugins.settingsPages): listed in the category
@@ -91,8 +95,14 @@ Singleton {
             }))
     // "needs": the hardware a page is about ("battery", "touchpad", "laptop"): a desktop doesn't
     // see the laptop's pages, in developer mode neither (the laptop stand fakes one to look)
+    // Desktop 10's pages with nothing that works there: the pixel wallpapers and scenes (its
+    // background is a picture), the desk's menus (its desktop's and windows' menus are Windows')
+    // and the angel's (the game sleeps in this theme: she isn't in the corner)
+    readonly property var desktop10Without: ["wallpaper-scene", "deskmenu", "helper", "hell"]
+    // groups of other pages that don't work there: the angel nodding to the music, the glitter
+    readonly property var desktop10Drop: ["y2k/nod", "y2k/glitter"]
     function shown(p) {
-        return !!p && (!p.owner || Owner.enabled) && (!p.developer || Config.developer.enabled) && (!p.game || Story.enabled) && (!p.needs || Laptop.has(p.needs));
+        return !!p && !(desktop10 && desktop10Without.includes(p.id)) && (!p.owner || Owner.enabled) && (!p.developer || Config.developer.enabled) && (!p.game || Story.enabled) && (!p.needs || Laptop.has(p.needs));
     }
     // every page of the tree (the hidden ones too), id -> {id, label, icon, hint, blocks, open,
     // category, owner, developer}; "open": its groups shown open (a page of sub-pages only)
@@ -115,8 +125,12 @@ Singleton {
                     : desktop10 && p.id === "theme" ? ["appearance/desktop10", "appearance/desktop10-colors", "appearance/skin"]
                     // Windows 10's Taskbar and Start pages (catalog/Bar.qml, the "d10-" groups)
                     : desktop10 && p.id === "taskbar" ? ["bar/style", "bar/d10-taskbar", "bar/contents", "bar/d10-tray", "bar/d10-system"]
-                    : desktop10 && p.id === "start" ? ["bar/d10-start", "bar/d10-start-folders", "bar/start-button", "bar/start-avatar-fine"] : p.blocks || [];
-                const more = background || (desktop10 && (p.id === "taskbar" || p.id === "start")) ? [] : p.more || [];
+                    : desktop10 && p.id === "start" ? ["bar/d10-start", "bar/d10-start-folders", "bar/start-button", "bar/start-avatar-fine"]
+                    // what the theme overrides has nothing to set: its font is its own (only the
+                    // scale counts), its glass is Colours' (Transparency effects, the blur)
+                    : desktop10 && p.id === "fonts" ? ["fonts/interface"]
+                    : desktop10 && p.id === "theme-glass" ? ["appearance/icons", "appearance/window-titles"] : (p.blocks || []).filter(b => !desktop10 || !desktop10Drop.includes(b));
+                const more = (background || (desktop10 && (p.id === "taskbar" || p.id === "start" || p.id === "fonts")) ? [] : p.more || []).filter(b => !desktop10 || !desktop10Drop.includes(b));
                 m[p.id] = {
                     "id": p.id,
                     "label": label(p),

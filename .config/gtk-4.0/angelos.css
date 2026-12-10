@@ -4,8 +4,8 @@
    on focus, square menus and popovers with a hairline, the accent on selections; the header bar
    in Windows' title colour, its buttons from templates/gtk4-decor-desktop10.css. */
 @import url("angelos-decor.css");
-@define-color accent_color #8764b8;
-@define-color accent_bg_color #8764b8;
+@define-color accent_color #b146c2;
+@define-color accent_bg_color #b146c2;
 @define-color accent_fg_color #ffffff;
 @define-color destructive_bg_color #ff4f6d;
 @define-color destructive_fg_color #ffffff;
@@ -15,7 +15,7 @@
 @define-color window_fg_color #ffffff;
 @define-color view_bg_color #101010;
 @define-color view_fg_color #ffffff;
-@define-color headerbar_bg_color #8764b8;
+@define-color headerbar_bg_color #b146c2;
 @define-color headerbar_fg_color #aNaNaN;
 @define-color headerbar_backdrop_color #2b2b2b;
 @define-color popover_bg_color #1f1f1f;
@@ -35,8 +35,8 @@
 @define-color secondary_sidebar_bg_color #101010;
 @define-color secondary_sidebar_fg_color #ffffff;
 :root {
-    --accent-color: #8764b8;
-    --accent-bg-color: #8764b8;
+    --accent-color: #b146c2;
+    --accent-bg-color: #b146c2;
     --accent-fg-color: #ffffff;
     --destructive-bg-color: #ff4f6d;
     --destructive-fg-color: #ffffff;
@@ -47,7 +47,7 @@
     --window-fg-color: #ffffff;
     --view-bg-color: #101010;
     --view-fg-color: #ffffff;
-    --headerbar-bg-color: #8764b8;
+    --headerbar-bg-color: #b146c2;
     --headerbar-fg-color: #aNaNaN;
     --headerbar-backdrop-color: #2b2b2b;
     --popover-bg-color: #1f1f1f;
@@ -59,7 +59,7 @@
     --sidebar-bg-color: #1f1f1f;
     --sidebar-fg-color: #ffffff;
     --success-color: #57e3a2;
-    --warning-color: #b19ad1;
+    --warning-color: #cc87d7;
     --window-radius: 0px;
 }
 
@@ -89,7 +89,7 @@ button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.m
 }
 button.suggested-action:not(.flat),
 button.default:not(.flat) {
-    background-color: #8764b8;
+    background-color: #b146c2;
     color: #ffffff;
 }
 button.flat,
@@ -113,7 +113,7 @@ spinbutton:hover {
 }
 entry:focus-within,
 spinbutton:focus-within {
-    border-color: #8764b8;
+    border-color: #b146c2;
     outline: none;
 }
 spinbutton > text,
@@ -144,7 +144,7 @@ popover.menu modelbutton:selected {
 }
 .navigation-sidebar > row:selected {
     background-color: alpha(#ffffff, 0.1);
-    box-shadow: inset 3px 0 #8764b8;
+    box-shadow: inset 3px 0 #b146c2;
 }
 scale > trough,
 progressbar > trough {
@@ -154,7 +154,7 @@ progressbar > trough {
 }
 scale > trough > highlight,
 progressbar > trough > progress {
-    background-color: #8764b8;
+    background-color: #b146c2;
     border-radius: 0;
 }
 scale > trough > slider {
@@ -162,7 +162,7 @@ scale > trough > slider {
     min-height: 24px;
     margin: -11px -4px;
     border-radius: 4px;
-    background-color: #8764b8;
+    background-color: #b146c2;
     box-shadow: none;
 }
 checkbutton > check,

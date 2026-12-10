@@ -55,7 +55,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 1
         z: -2
-        color: Qt.alpha(root.tint, root.acrylic ? 0.8 : 1)
+        color: Qt.alpha(root.tint, Theme.desktop10Alpha(0.8))
         Image {
             anchors.fill: parent
             visible: root.acrylic

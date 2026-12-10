@@ -45,11 +45,51 @@ CatPage {
         name: "desktop10-colors"
         present: Theme.desktop10
         title: I18n.t("Цвета", "Colours")
+        // one switch with Accessibility → Reduce transparency, as on Windows: turning it on here
+        // brings the blur back too
         CatToggle {
             label: I18n.t("Эффекты прозрачности", "Transparency effects")
-            hint: Config.appearance.blur ? "" : I18n.t("Нужно размытие: «Стекло и детали» → размытие.", "Needs the blur: Glass and details → blur.")
-            checked: Config.desktop10Appearance.transparency
-            onToggled: c => Config.desktop10Appearance.transparency = c
+            hint: I18n.t("Панель задач, «Пуск» и всплывающие окна просвечивают, фон за ними размыт.", "The taskbar, Start and the flyouts see through, the desktop behind them blurred.")
+            checked: Theme.desktop10Glass
+            onToggled: c => {
+                Config.desktop10Appearance.transparency = c;
+                if (c)
+                    Config.appearance.blur = true;
+            }
+        }
+        CatSlider {
+            label: I18n.t("Прозрачность панели задач", "Taskbar transparency")
+            enabled: Theme.desktop10Glass
+            from: 0
+            to: 0.6
+            stepSize: 0.02
+            valueScale: 100
+            suffix: "%"
+            value: Config.desktop10Appearance.taskbarClear
+            onMoved: v => Config.desktop10Appearance.taskbarClear = v
+        }
+        CatSlider {
+            label: I18n.t("Прозрачность «Пуска» и всплывающих окон", "Start and flyout transparency")
+            hint: I18n.t("Поиск, центр уведомлений, уведомления, Alt+Tab и окно настроек.", "Search, action center, notifications, Alt+Tab and Settings.")
+            enabled: Theme.desktop10Glass
+            from: 0
+            to: 0.6
+            stepSize: 0.02
+            valueScale: 100
+            suffix: "%"
+            value: Config.desktop10Appearance.flyoutClear
+            onMoved: v => Config.desktop10Appearance.flyoutClear = v
+        }
+        // the same blur as Glass and details (hidden in this theme): niri's, one for everything
+        CatSlider {
+            label: I18n.t("Размытие фона", "Background blur")
+            from: 0.5
+            to: 10
+            stepSize: 0.5
+            decimals: 1
+            value: BlurConfig.offset
+            onReleased: v => BlurConfig.save({offset: v})
+            enabled: Theme.desktop10Glass && BlurConfig.supported && !BlurConfig.busy
         }
         CatCustom {
             wide: true

@@ -211,7 +211,7 @@ Variants {
             WlrLayershell.keyboardFocus: scope.roomInput ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
             // (not in Golden Gate: no glitter behind a Mac's pointer)
-            readonly property bool sparkles: !GoldenGate.on && Config.y2k.sparkles && Heaven.has("fx.sparkles") && (!(Config.y2k.sparkleScreens || []).length || Config.y2k.sparkleScreens.includes(modelData.name)) && StreamMode.effectsOn(modelData.name)
+            readonly property bool sparkles: !GoldenGate.on && !Theme.desktop10 && Config.y2k.sparkles && Heaven.has("fx.sparkles") && (!(Config.y2k.sparkleScreens || []).length || Config.y2k.sparkleScreens.includes(modelData.name)) && StreamMode.effectsOn(modelData.name)
 
             // Golden Gate: in niri's overview every desk on a glass card (MacOverviewCard)
             BackgroundEffect.blurRegion: deskCard.blurring ? deskCard.region : null

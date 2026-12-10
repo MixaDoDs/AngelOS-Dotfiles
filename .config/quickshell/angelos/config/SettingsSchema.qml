@@ -964,6 +964,10 @@ JsonAdapter {
         property bool accentBorders: true   // «Title bars and window borders»: the accent on the active window's frame
         property bool accentSurfaces: false // «Start, taskbar, and action center»: tinted by the accent
         property bool transparency: true    // «Transparency effects»: the taskbar, Start and the flyouts see through (blurred)
+        // how much they see through with it on (0 solid … 0.6): the taskbar, and Start with the
+        // flyouts (search, action center, toasts, Alt+Tab, the snap bar; config/Theme.desktop10Alpha)
+        property real taskbarClear: 0.14
+        property real flyoutClear: 0.08
         // Personalization → Taskbar
         property string search: "box"       // box | icon | hidden — the search on the taskbar
         property bool taskView: true        // the «Task View» button

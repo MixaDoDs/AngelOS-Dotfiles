@@ -34,12 +34,17 @@ fail() { echo "FAIL $*"; exit 1; }
 
 pin() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$PIN" "$1"; }
 
-# does it run here (its libraries) and take this user's niri config
+# does it run here (its libraries: 1) and take this user's niri config (2); WHY says what it refused
+WHY=""
 works() {
+  WHY=""
   "$1" --version >/dev/null 2>&1 || return 1
-  local conf="${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl"
+  local conf="${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl" out
   [[ -f "$conf" ]] || return 0
-  "$1" validate -c "$conf" >/dev/null 2>&1
+  out="$("$1" validate -c "$conf" 2>&1)" && return 0
+  # the innermost "×" line names the cause (unexpected node `…`), the first only "error loading config"
+  WHY="$(grep -E '×' <<<"$out" | tail -1 | sed -e 's/^[^×]*× *//' -e 's/[[:space:]]*$//')"
+  return 2
 }
 
 # download DIR [PIN_PREFIX FILE NAME]: angel-niri, or with satellite_ the satellite
@@ -135,6 +140,11 @@ ear() {
   done
 }
 
+refused() {
+  rm -rf -- "$dir"
+  fail "$(_ "angel-niri ${commit:0:8} does not read your niri config ($WHY); angelOS stays on the niri package — update angelOS and try again" "angel-niri ${commit:0:8} не читает ваш конфиг niri ($WHY); angelOS остаётся на niri из пакета — обновите angelOS и попробуйте снова")"
+}
+
 install_it() {
   [[ -f "$PIN" ]] || fail "$(_ 'no data/angel-niri.json' 'нет data/angel-niri.json')"
   ear # first: it doesn't need niri, and angel-niri failing ends the script
@@ -145,9 +155,15 @@ install_it() {
     step "$(_ "angel-niri ${commit:0:8} is there already" "angel-niri ${commit:0:8} уже стоит")"
   else
     rm -rf -- "$dir"
-    if [[ "${ANGEL_NIRI_BUILD:-0}" == 1 ]] || ! download "$dir" || ! works "$dir/niri"; then
+    local rc=1
+    [[ "${ANGEL_NIRI_BUILD:-0}" == 1 ]] || ! download "$dir" || { works "$dir/niri"; rc=$?; }
+    # it runs but refuses the niri config: a build of the same commit would refuse it too
+    ((rc == 2)) && refused
+    if ((rc != 0)); then
       rm -rf -- "$dir"
-      build "$dir" && works "$dir/niri" ||
+      build "$dir" && { works "$dir/niri"; rc=$?; } || rc=1
+      ((rc == 2)) && refused
+      ((rc == 0)) ||
         { rm -rf -- "$dir"; fail "$(_ 'angel-niri could not be downloaded or built; angelOS stays on the niri package' 'angel-niri не скачался и не собрался; angelOS остаётся на niri из пакета')"; }
     fi
   fi

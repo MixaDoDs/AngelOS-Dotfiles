@@ -308,7 +308,24 @@ Item {
         onHoveredChanged: if (!hovered)
             leave.restart()
         onPicked: w => root.activate(w, true)
-        onPeekWinChanged: peekWin ? (peekOff.stop(), root.peek(peekWin.id)) : peekOff.restart()
+        // as Windows: the pointer passing over a picture on its way melts nothing — only resting
+        // on it a moment; once a window is peeked, the next picture swaps at once
+        onPeekWinChanged: {
+            peekOff.stop();
+            tileWait.stop();
+            if (!peekWin)
+                peekOff.restart();
+            else if (root.peekId >= 0)
+                root.peek(peekWin.id);
+            else
+                tileWait.restart();
+        }
+    }
+    Timer {
+        id: tileWait
+        interval: 500
+        onTriggered: if (preview.peekWin)
+            root.peek(preview.peekWin.id)
     }
     readonly property int spacing: Theme.desktop10 ? 0 : Theme.u * 2
     readonly property int iconWidth: height

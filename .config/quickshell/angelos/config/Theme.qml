@@ -517,9 +517,14 @@ Singleton {
     readonly property bool desktop10AccentSurfaces: dark && Config.desktop10Appearance.accentSurfaces
     readonly property bool desktop10Glass: Config.desktop10Appearance.transparency && Config.appearance.blur
     readonly property color desktop10TaskbarSolid: desktop10AccentSurfaces ? mix(desktop10Accent, "#000000", 0.55) : dark ? "#101010" : "#eeeeee"
-    readonly property color desktop10Taskbar: Qt.alpha(desktop10TaskbarSolid, desktop10Glass ? 0.86 : 1)
+    readonly property color desktop10Taskbar: Qt.alpha(desktop10TaskbarSolid, desktop10Glass ? 1 - Math.max(0, Math.min(0.6, Config.desktop10Appearance.taskbarClear)) : 1)
     readonly property color desktop10FlyoutSolid: desktop10AccentSurfaces ? mix(desktop10Accent, "#000000", 0.45) : dark ? "#1f1f1f" : "#e4e4e4"
-    readonly property color desktop10Flyout: Qt.alpha(desktop10FlyoutSolid, desktop10Glass ? 0.92 : 1)
+    readonly property color desktop10Flyout: Qt.alpha(desktop10FlyoutSolid, desktop10Alpha(0.92))
+    // a see-through surface's opacity: `base` as it was drawn at the default «Start and flyouts»
+    // transparency (8 %), moved along with the setting; solid without Transparency effects
+    function desktop10Alpha(base) {
+        return desktop10Glass ? Math.max(0.3, Math.min(1, base + 0.08 - Math.max(0, Math.min(0.6, Config.desktop10Appearance.flyoutClear)))) : 1;
+    }
     readonly property color desktop10Graphite: "#202731"
     readonly property var flavor: desktop10 ? desktop10Palette : dayLook || schemeFlavor
 

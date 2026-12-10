@@ -48,7 +48,7 @@ CatPage {
         icon: "document"
         CatChoice {
             label: I18n.t("Масштаб шрифтов", "Font scale")
-            hint: I18n.t("Пиксельные шрифты растут ступенями: на ×1.25 — заголовки, на ×1.5 — весь текст.", "Pixel fonts grow in steps: at ×1.25 the headings, at ×1.5 all the text.")
+            hint: Theme.desktop10 ? "" : I18n.t("Пиксельные шрифты растут ступенями: на ×1.25 — заголовки, на ×1.5 — весь текст.", "Pixel fonts grow in steps: at ×1.25 the headings, at ×1.5 all the text.")
             model: [1, 1.25, 1.5, 1.75, 2].map(v => ({
                         "label": "×" + v,
                         "value": v
@@ -56,7 +56,9 @@ CatPage {
             currentValue: Config.appearance.fontScale
             onActivated: v => Config.appearance.fontScale = v
         }
+        // Desktop 10's font is its own (Appearance → Interface font)
         CatCustom {
+            present: !Theme.desktop10
             wide: true
             CatBox {
                 Repeater {

@@ -4,8 +4,8 @@
    accent on focus, square menus and popovers with a hairline, the accent on selections. The
    title bar (header bar) in Windows' title colour: the accent with «Title bars and window
    borders» on, else white or dark; its buttons come with templates/gtk3-decor-desktop10.css. */
-@define-color accent_color #8764b8;
-@define-color accent_bg_color #8764b8;
+@define-color accent_color #b146c2;
+@define-color accent_bg_color #b146c2;
 @define-color accent_fg_color #ffffff;
 @define-color destructive_bg_color #ff4f6d;
 @define-color destructive_fg_color #ffffff;
@@ -15,7 +15,7 @@
 @define-color window_fg_color #ffffff;
 @define-color view_bg_color #101010;
 @define-color view_fg_color #ffffff;
-@define-color headerbar_bg_color #8764b8;
+@define-color headerbar_bg_color #b146c2;
 @define-color headerbar_fg_color #aNaNaN;
 @define-color headerbar_backdrop_color #2b2b2b;
 @define-color popover_bg_color #1f1f1f;
@@ -79,7 +79,7 @@ combobox button.combo:checked {
 }
 button.suggested-action:not(.flat),
 button.default:not(.flat) {
-    background-color: #8764b8;
+    background-color: #b146c2;
     color: #ffffff;
 }
 button.flat:hover {
@@ -100,7 +100,7 @@ spinbutton:not(.vertical):hover {
 }
 entry:focus,
 spinbutton:focus {
-    border-color: #8764b8;
+    border-color: #b146c2;
     box-shadow: none;
 }
 spinbutton entry,
@@ -125,7 +125,7 @@ popover modelbutton:hover {
     border-radius: 0;
 }
 notebook > header tab:checked {
-    box-shadow: inset 0 -2px #8764b8;
+    box-shadow: inset 0 -2px #b146c2;
 }
 scale > trough,
 progressbar > trough {
@@ -135,7 +135,7 @@ progressbar > trough {
 }
 scale > trough > highlight,
 progressbar > trough > progress {
-    background-color: #8764b8;
+    background-color: #b146c2;
     border-radius: 0;
 }
 scale slider {
@@ -143,7 +143,7 @@ scale slider {
     min-height: 24px;
     margin: -11px -4px;
     border-radius: 4px;
-    background-color: #8764b8;
+    background-color: #b146c2;
     border: none;
     box-shadow: none;
 }
@@ -188,7 +188,7 @@ window > textview.view:backdrop > text:backdrop > selection:backdrop {
     color: @window_fg_color;
 }
 window.background:not(:dir(ltr)):not(:dir(rtl)) {
-    background-color: #8764b8;
+    background-color: #b146c2;
 }
 window.background:not(:dir(ltr)):not(:dir(rtl)) > label,
 window.background:not(:dir(ltr)):not(:dir(rtl)) > button.flat.scale,
@@ -200,16 +200,16 @@ window.background:not(:dir(ltr)):not(:dir(rtl)) > label:disabled {
 }
 window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar,
 window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar {
-    background-color: mix(#8764b8, #aNaNaN, 0.2);
+    background-color: mix(#b146c2, #aNaNaN, 0.2);
     background-image: none;
 }
 window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar:backdrop,
 window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar:backdrop {
-    background-color: mix(#8764b8, #aNaNaN, 0.1);
+    background-color: mix(#b146c2, #aNaNaN, 0.1);
 }
 window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar > label.title,
 window.background:not(:dir(ltr)):not(:dir(rtl)) > menubar:backdrop > label.title,
 window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar > label.title,
 window.background:not(:dir(ltr)):not(:dir(rtl)) > headerbar.header-bar.titlebar:backdrop > label.title {
-    color: mix(#aNaNaN, #8764b8, 0.45);
+    color: mix(#aNaNaN, #b146c2, 0.45);
 }

@@ -435,7 +435,7 @@ PxBox {
         Rectangle {
             anchors.fill: parent
             // (Desktop 10: every tile in the accent's darker shade, as Windows 10's)
-            color: root.desktop10 ? Qt.alpha(Theme.mix(root.accentColor, "#000000", tm.pressed ? 0.4 : tile.live ? 0.1 : 0.3), Theme.desktop10Glass ? 0.88 : 1) : tile.live ? (tm.pressed ? Theme.mix(root.accentColor, "#000000", 0.15) : root.accentColor) : Qt.alpha(Theme.menuHeader, tm.pressed ? 1 : 0.85)
+            color: root.desktop10 ? Qt.alpha(Theme.mix(root.accentColor, "#000000", tm.pressed ? 0.4 : tile.live ? 0.1 : 0.3), Theme.desktop10Alpha(0.88)) : tile.live ? (tm.pressed ? Theme.mix(root.accentColor, "#000000", 0.15) : root.accentColor) : Qt.alpha(Theme.menuHeader, tm.pressed ? 1 : 0.85)
             border.width: tile.sel || tm.containsMouse ? (root.desktop10 ? 2 : root.frame) : 0
             border.color: root.desktop10 ? Qt.alpha("#ffffff", 0.45) : tile.live ? Theme.mix(root.accentColor, "#ffffff", 0.55) : root.accentColor
         }

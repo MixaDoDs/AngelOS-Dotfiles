@@ -17,8 +17,8 @@
   "display": {
     "separator": ": ",
     "color": {
-      "keys": "38;2;135;100;184",
-      "title": "38;2;177;154;209",
+      "keys": "38;2;177;70;194",
+      "title": "38;2;204;135;215",
       "separator": "38;2;171;171;171"
     },
     "size": {
@@ -28,7 +28,7 @@
   "modules": [
     {
       "type": "title",
-      "format": "{#1;38;2;177;154;209}{user-name}{#} {#38;2;171;171;171}стримит с {host-name}{#}"
+      "format": "{#1;38;2;204;135;215}{user-name}{#} {#38;2;171;171;171}стримит с {host-name}{#}"
     },
     {
       "type": "custom",
@@ -113,7 +113,7 @@
     {
       "type": "command",
       "key": " ",
-      "text": "python3 @HOME@/.config/quickshell/angelos/scripts/gear.py --fmt '{#1;38;2;224;191;128}♡ донатов на сетап: {total}{#}' --lang ru --total --zero"
+      "text": "python3 @HOME@/.config/quickshell/angelos/scripts/gear.py --fmt '{#1;38;2;235;184;130}♡ донатов на сетап: {total}{#}' --lang ru --total --zero"
     }
   ]
 }

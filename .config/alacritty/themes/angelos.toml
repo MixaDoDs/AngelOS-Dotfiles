@@ -5,31 +5,31 @@ foreground = '#ffffff'
 
 [colors.cursor]
 text = '#101010'
-cursor = '#8764b8'
+cursor = '#b146c2'
 
 [colors.vi_mode_cursor]
 text = '#101010'
-cursor = '#b19ad1'
+cursor = '#cc87d7'
 
 [colors.selection]
 text = '#101010'
-background = '#8764b8'
+background = '#b146c2'
 
 [colors.search.matches]
 foreground = '#101010'
-background = '#b19ad1'
+background = '#cc87d7'
 
 [colors.search.focused_match]
 foreground = '#101010'
-background = '#8764b8'
+background = '#b146c2'
 
 [colors.normal]
 black   = '#101010'
 red     = '#e36b78'
 green   = '#8eaf73'
 yellow  = '#d8b56b'
-blue    = '#b19ad1'
-magenta = '#8764b8'
+blue    = '#cc87d7'
+magenta = '#b146c2'
 cyan    = '#72b7b0'
 white   = '#ffffff'
 
@@ -38,7 +38,7 @@ black   = '#ababab'
 red     = '#f58b98'
 green   = '#aacf93'
 yellow  = '#efd18b'
-blue    = '#b19ad1'
-magenta = '#8764b8'
+blue    = '#cc87d7'
+magenta = '#b146c2'
 cyan    = '#92d7d0'
 white   = '#ffffff'

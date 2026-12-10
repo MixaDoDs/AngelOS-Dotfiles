@@ -10,7 +10,7 @@ layout {
     border {
         on
         width 1
-        active-color   "#8764b8"
+        active-color   "#b146c2"
         inactive-color "#3c3c3c"
         urgent-color   "#ff4f6d"
     }
@@ -24,18 +24,18 @@ layout {
         inactive-color "#00000033"
     }
     tab-indicator {
-        active-color   "#8764b8"
+        active-color   "#b146c2"
         inactive-color "#3c3c3c"
         urgent-color   "#ff4f6d"
     }
     insert-hint {
-        color "#8764b866"
+        color "#b146c266"
     }
 }
 
 recent-windows {
     highlight {
-        active-color "#8764b8"
+        active-color "#b146c2"
         urgent-color "#ff4f6d"
     }
 }
@@ -90,8 +90,5 @@ animations {
         curve "cubic-bezier" 0.100 0.900 0.200 1.000
     }
     // and the flight into the taskbar and back (angel-niri)
-    window-minimize {
-        duration-ms 260
-        curve "cubic-bezier" 0.100 0.900 0.200 1.000
-    }
+    // window-minimize: this niri does not know it yet (angel-niri after 10.12)
 }

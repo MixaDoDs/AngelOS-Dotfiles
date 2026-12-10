@@ -127,7 +127,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha("#1f1f1f", Theme.desktop10Glass ? 0.82 : 1)
+        color: Qt.alpha("#1f1f1f", Theme.desktop10Alpha(0.82))
         border.width: 1
         border.color: Qt.alpha("#ffffff", 0.08)
     }

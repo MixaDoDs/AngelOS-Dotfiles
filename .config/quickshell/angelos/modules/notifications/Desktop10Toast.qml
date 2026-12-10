@@ -51,7 +51,7 @@ Rectangle {
     readonly property color plate: Qt.alpha(Theme.text, 0.1)
 
     implicitHeight: content.y + content.implicitHeight + 16
-    color: Qt.alpha(hover.hovered ? Theme.mix(face, Theme.text, 0.05) : face, Theme.desktop10Glass ? 0.94 : 1)
+    color: Qt.alpha(hover.hovered ? Theme.mix(face, Theme.text, 0.05) : face, Theme.desktop10Alpha(0.94))
     border.width: 1
     border.color: Qt.alpha(Theme.text, Theme.dark ? 0.12 : 0.18)
 

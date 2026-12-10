@@ -378,6 +378,7 @@ CatPage {
         title: Angel.hellShown ? I18n.t("Голос ангела и демоницы", "The angel's and the demon's voice") : I18n.t("Голос ангела", "The angel's voice")
         icon: "heart"
         CatSlider {
+            present: !Theme.desktop10
             label: I18n.t("Её голос", "Her voice")
             hint: I18n.t("доля от общей громкости для всего, что ниже", "A share of the volume for everything below")
             from: 0
