@@ -1425,6 +1425,100 @@
       "page": "developer"
     }
   },
+  "desktop10": {
+    "_comment": [
+      "Desktop 10 (Theme.desktop10): the same categories, but its pages as Windows 10/11 has them (services/SettingsTree).",
+      "\"pages\": a page shown otherwise — its \"blocks\" and \"more\" replace the tree's (no \"blocks\": the tree's, less \"drop\"), \"ru\"/\"en\"/\"hintRu\"/\"hintEn\" its name; \"category\"/\"at\": moved to that category, at that place.",
+      "\"without\": pages with nothing that works in the theme (its background is a picture, its menus are Windows', the game sleeps). \"drop\": groups of other pages that don't work there.",
+      "tests/settings checks every group of the theme is on one of its pages."
+    ],
+    "without": [
+      "wallpaper-scene",
+      "deskmenu",
+      "helper",
+      "hell"
+    ],
+    "drop": [
+      "y2k/nod",
+      "y2k/glitter"
+    ],
+    "pages": {
+      "wallpaper": {
+        "ru": "Фон",
+        "en": "Background",
+        "hintRu": "Картинка с диска, подгонка, фон монитора и рабочего стола",
+        "hintEn": "Picture from disk, fit, monitor and workspace background",
+        "blocks": [
+          "wallpaper/background"
+        ],
+        "more": [],
+        "preview": null
+      },
+      "theme": {
+        "ru": "Оформление",
+        "en": "Appearance",
+        "blocks": [
+          "appearance/desktop10",
+          "appearance/desktop10-colors",
+          "appearance/skin"
+        ],
+        "more": []
+      },
+      "theme-glass": {
+        "ru": "Значки и подписи",
+        "en": "Icons and labels",
+        "hintRu": "стиль значков, цвет папок, подписи окон",
+        "hintEn": "icon style, folder colour, window labels",
+        "blocks": [
+          "appearance/icons",
+          "appearance/window-titles"
+        ],
+        "more": [
+          "appearance/application-theme",
+          "windows/app-themes"
+        ]
+      },
+      "fonts": {
+        "blocks": [
+          "fonts/interface"
+        ],
+        "more": []
+      },
+      "taskbar": {
+        "blocks": [
+          "bar/style",
+          "bar/d10-taskbar",
+          "bar/contents",
+          "bar/d10-tray",
+          "bar/d10-system"
+        ],
+        "more": []
+      },
+      "start": {
+        "blocks": [
+          "bar/d10-start",
+          "bar/d10-start-folders",
+          "bar/start-button",
+          "bar/start-avatar-fine"
+        ],
+        "more": []
+      },
+      "animations": {
+        "blocks": [
+          "appearance/desktop10-motion",
+          "appearance/motion",
+          "workspaces/switch-animation"
+        ],
+        "more": []
+      },
+      "windows": {
+        "ru": "Многозадачность",
+        "en": "Multitasking",
+        "category": "system",
+        "at": 2
+      }
+    }
+  },
   "mac": {
     "fallback": "mac-look",
     "plugins": {

@@ -41,6 +41,13 @@ def tree_pages(tree=None):
         yield from c["pages"]
 
 
+def desktop10_blocks():
+    # Desktop 10's own pages ("desktop10" pages: their "blocks" and "more" replace the tree's)
+    for pid, o in TREE.get("desktop10", {}).get("pages", {}).items():
+        for b in o.get("blocks", []) + o.get("more", []):
+            yield pid, b
+
+
 def blocks(tree=None):
     # a page's groups: shown at once ("blocks") and folded under «Ещё…» ("more")
     for p in tree_pages(tree):
@@ -65,8 +72,27 @@ class Tree(unittest.TestCase):
             for g in covered:
                 self.assertNotIn(g, seen, f"group {g[0]}/{g[1]} is on {seen.get(g)} and on {pid}")
                 seen[g] = pid
+        # a group only Desktop 10 shows is on one of its pages
+        for _, b in desktop10_blocks():
+            src, _, name = b.partition("/")
+            seen.setdefault((src, name), "desktop10")
         missing = sorted(f"{s}/{n}" for s, n in groups - set(seen))
         self.assertEqual(missing, [], "groups on no page of the tree")
+
+    def test_desktop10(self):
+        d = TREE["desktop10"]
+        groups = {(g["page"], g["name"]) for g in INV if g["name"] != "(page)"}
+        ids = {p["id"] for p in tree_pages()}
+        cats = {c["id"] for c in TREE["categories"]}
+        for pid, o in d["pages"].items():
+            self.assertIn(pid, ids, f"desktop10: no page {pid!r}")
+            self.assertTrue(o.get("category", next(iter(cats))) in cats, f"desktop10 {pid}: no category {o.get('category')!r}")
+            self.assertFalse(set(o.get("blocks", [])) & set(o.get("more", [])), f"desktop10 {pid}: a group both at once and under «Ещё…»")
+        for pid, b in list(desktop10_blocks()) + [("drop", b) for b in d.get("drop", [])]:
+            src, _, name = b.partition("/")
+            self.assertIn((src, name), groups, f"desktop10 {pid}: no group {b!r}")
+        for pid in d.get("without", []):
+            self.assertIn(pid, ids, f"desktop10 without: no page {pid!r}")
 
     def test_mac_tree(self):
         mac = TREE["mac"]

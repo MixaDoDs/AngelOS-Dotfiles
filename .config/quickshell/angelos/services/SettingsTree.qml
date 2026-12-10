@@ -64,21 +64,11 @@ Singleton {
     function label(o) {
         if (!o)
             return "";
-        if (desktop10 && o.id === "wallpaper")
-            return I18n.t("Фон", "Background");
-        if (desktop10 && o.id === "theme")
-            return I18n.t("Оформление", "Appearance");
-        if (desktop10 && o.id === "theme-glass")
-            return I18n.t("Значки и подписи", "Icons and labels");
-        if (desktop10 && o.id === "windows" && o.ru === "Окна")
-            return I18n.t("Многозадачность", "Multitasking");
         if (Angel.demon && o.ruHell)
             return I18n.t(o.ruHell, o.enHell || o.en);
         return I18n.t(o.ru, o.en);
     }
     function hint(o) {
-        if (desktop10 && o && o.id === "theme-glass")
-            return I18n.t("стиль значков, цвет папок, подписи окон", "icon style, folder colour, window labels");
         return o && o.hintRu ? I18n.t(o.hintRu, o.hintEn || o.hintRu) : "";
     }
     // plugins with a settings page of their own (Plugins.settingsPages): listed in the category
@@ -95,12 +85,11 @@ Singleton {
             }))
     // "needs": the hardware a page is about ("battery", "touchpad", "laptop"): a desktop doesn't
     // see the laptop's pages, in developer mode neither (the laptop stand fakes one to look)
-    // Desktop 10's pages with nothing that works there: the pixel wallpapers and scenes (its
-    // background is a picture), the desk's menus (its desktop's and windows' menus are Windows')
-    // and the angel's (the game sleeps in this theme: she isn't in the corner)
-    readonly property var desktop10Without: ["wallpaper-scene", "deskmenu", "helper", "hell"]
-    // groups of other pages that don't work there: the angel nodding to the music, the glitter
-    readonly property var desktop10Drop: ["y2k/nod", "y2k/glitter"]
+    // Desktop 10's own pages, the ones with nothing that works there and the groups it drops
+    // (tree.json "desktop10")
+    readonly property var d10: desktop10 && data.desktop10 || ({})
+    readonly property var desktop10Without: d10.without || []
+    readonly property var desktop10Drop: d10.drop || []
     function shown(p) {
         return !!p && !(desktop10 && desktop10Without.includes(p.id)) && (!p.owner || Owner.enabled) && (!p.developer || Config.developer.enabled) && (!p.game || Story.enabled) && (!p.needs || Laptop.has(p.needs));
     }
@@ -120,22 +109,17 @@ Singleton {
             };
         for (const c of tree.categories || []) {
             for (const p of c.pages || []) {
-                const background = desktop10 && p.id === "wallpaper" && !Wallpapers.hellOn;
-                const top = background ? ["wallpaper/background"]
-                    : desktop10 && p.id === "theme" ? ["appearance/desktop10", "appearance/desktop10-colors", "appearance/skin"]
-                    // Windows 10's Taskbar and Start pages (catalog/Bar.qml, the "d10-" groups)
-                    : desktop10 && p.id === "taskbar" ? ["bar/style", "bar/d10-taskbar", "bar/contents", "bar/d10-tray", "bar/d10-system"]
-                    : desktop10 && p.id === "start" ? ["bar/d10-start", "bar/d10-start-folders", "bar/start-button", "bar/start-avatar-fine"]
-                    // what the theme overrides has nothing to set: its font is its own (only the
-                    // scale counts), its glass is Colours' (Transparency effects, the blur)
-                    : desktop10 && p.id === "fonts" ? ["fonts/interface"]
-                    : desktop10 && p.id === "theme-glass" ? ["appearance/icons", "appearance/window-titles"] : (p.blocks || []).filter(b => !desktop10 || !desktop10Drop.includes(b));
-                const more = (background || (desktop10 && (p.id === "taskbar" || p.id === "start" || p.id === "fonts")) ? [] : p.more || []).filter(b => !desktop10 || !desktop10Drop.includes(b));
+                // in hell the wallpaper page stays hell's
+                const ov = (d10.pages || {})[p.id] && !(p.id === "wallpaper" && Wallpapers.hellOn) ? d10.pages[p.id] : null;
+                const q = ov ? Object.assign({}, p, ov) : p;
+                const keep = b => !desktop10Drop.includes(b);
+                const top = ov && ov.blocks ? ov.blocks : (p.blocks || []).filter(keep);
+                const more = ov && ov.more ? ov.more : (p.more || []).filter(keep);
                 m[p.id] = {
                     "id": p.id,
-                    "label": label(p),
+                    "label": label(q),
                     "icon": p.icon || c.icon,
-                    "hint": background ? I18n.t("Картинка с диска, подгонка, фон монитора и рабочего стола", "Picture from disk, fit, monitor and workspace background") : hint(p),
+                    "hint": hint(q),
                     // every group of the page; "top" shows at once, "more" folded under «Ещё…»
                     "blocks": top.concat(more),
                     "top": top,
@@ -143,9 +127,9 @@ Singleton {
                     // pages next door ("lens", "game:y2k/hell" — a page, and a group on it)
                     "links": p.links || [],
                     // a live preview over the page: {scene (widgets/previews), key: "section.key" its variant}
-                    "preview": background ? null : p.preview || null,
+                    "preview": ov && "preview" in ov ? ov.preview : p.preview || null,
                     "open": p.open || [],
-                    "category": desktop10 && p.id === "windows" ? "system" : c.id,
+                    "category": ov && ov.category || c.id,
                     "owner": !!p.owner,
                     "developer": !!p.developer,
                     "game": !!p.game,
@@ -170,10 +154,16 @@ Singleton {
         const everyId = (tree.categories || []).reduce((a, c) => a.concat((c.pages || []).filter(p => root.shown(p)).map(p => p.id)), []);
         for (const c of tree.categories || []) {
             let ids = (c.pages || []).filter(p => root.shown(p)).map(p => p.id);
-            if (desktop10 && c.id === "system" && everyId.includes("windows"))
-                ids.splice(2, 0, "windows");
-            if (desktop10 && c.id === "windows")
-                ids = ids.filter(id => id !== "windows");
+            // Desktop 10 moves a page to another category ("category", "at")
+            for (const id of Object.keys(d10.pages || {})) {
+                const o = d10.pages[id];
+                if (!o.category)
+                    continue;
+                if (o.category === c.id && everyId.includes(id) && !ids.includes(id))
+                    ids.splice(o.at ?? ids.length, 0, id);
+                else if (o.category !== c.id)
+                    ids = ids.filter(x => x !== id);
+            }
             for (const p of pluginPages) {
                 const a = after[p.plugin] || p.near;
                 if (a && ids.includes(a))

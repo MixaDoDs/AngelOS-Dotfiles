@@ -39,7 +39,18 @@ Item {
     // A flag, not a look at root.layout: reading a function off a page being torn down is what
     // warned "QQmlVMEMetaObject: … invalid context" each time Settings closed)
     property bool gone: false
-    Component.onDestruction: gone = true
+    // and the cards outlive the page a beat: their signals let go of it, or `later` runs in a
+    // context already cleared ("gone is not defined")
+    Component.onDestruction: {
+        gone = true;
+        // (a card gone before the page has no signals left)
+        for (const c of watched) {
+            if (c && c.heightChanged)
+                c.heightChanged.disconnect(root.later);
+            if (c && c.visibleChanged)
+                c.visibleChanged.disconnect(root.later);
+        }
+    }
     function later() {
         if (!gone)
             Qt.callLater(root.layout);
