@@ -82,11 +82,11 @@ animations {
     // Personalization → Window animation (services/ThemeExport anim): maximizing and snapping —
     // the size and the place change together, so both follow one curve
     window-resize {
-        duration-ms 250
+        duration-ms 100
         curve "cubic-bezier" 0.100 0.900 0.200 1.000
     }
     window-movement {
-        duration-ms 250
+        duration-ms 100
         curve "cubic-bezier" 0.100 0.900 0.200 1.000
     }
     // and the flight into the taskbar and back (angel-niri)

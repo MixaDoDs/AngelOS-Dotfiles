@@ -175,11 +175,22 @@ Scope {
                             placeholder: I18n.t("Имя файла", "File name")
                             onEdited: mine.filter = text
                         }
+                        PxButton {
+                            id: addWall
+                            compact: true
+                            icon: "plus"
+                            text: Wallpapers.importing ? "…" : I18n.t("Добавить", "Add")
+                            visible: !Wallpapers.hellOn
+                            enabled: !Wallpapers.importing
+                            onClicked: Wallpapers.pickToImport()
+                        }
                         PxText {
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, mine.width - x)
+                            elide: Text.ElideRight
                             kind: "tiny"
                             dim: true
-                            text: I18n.t("клик — выбрать, двойной — поставить", "click picks, double-click puts up")
+                            text: Wallpapers.importNote || I18n.t("клик — выбрать, двойной — поставить", "click picks, double-click puts up")
                         }
                     }
                     // only the cards in view exist (1000+ wallpapers): a GridView, the recent ones its header

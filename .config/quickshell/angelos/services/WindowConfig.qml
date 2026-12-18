@@ -224,8 +224,12 @@ Singleton {
         running: Config.ready && Niri.available && Config.windows.rememberAll === true
         stdinEnabled: true
         command: ["python3", "-u", Quickshell.shellDir + "/scripts/window-memory.py"]
-        onRunningChanged: if (running)
-            tell()
+        onRunningChanged: {
+            if (running)
+                tell();
+            else if (Config.ready && Niri.available && !Config.windows.rememberAll)
+                Niri.request({ "WindowMemory": {} }, null, true);
+        }
         function tell() {
             if (running)
                 write("desk " + (root.floatAll ? "on" : "off") + "\n");
@@ -349,7 +353,14 @@ Singleton {
         applyOverview();
         applyStacking();
     }
+    readonly property string desktop10ButtonLook: ["win10", "win11", "angel"].includes(Config.desktop10Appearance.titleButtons) ? Config.desktop10Appearance.titleButtons : "win10"
+    // Sent once the bindings of the same change have settled: right away, the skin's change read
+    // floatAll before it followed Theme.desktop10 and sent "off" then "on" on every shell restart,
+    // which took windows out of full screen and un-maximized them (13.12).
     function applyStacking() {
+        Qt.callLater(sendStacking);
+    }
+    function sendStacking() {
         // On a shell restart the compositor already has the windows and their snap state.
         // Wait for the saved skin's key profile before sending a different stacking state.
         if (Config.ready && Niri.nativeMinimize &&
@@ -374,7 +385,7 @@ Singleton {
                 "notch_outputs": (Config.halo.screens || []).join(","),
                 // Settings → Windows → «Window buttons» (GTK's follow, gtk-live.py)
                 // Desktop 10: Personalization → Colors → «Window buttons» (Windows 10, 11 or angelOS's)
-                "button_look": Theme.desktop10 ? (["win10", "win11", "angel"].includes(Config.desktop10Appearance.titleButtons) ? Config.desktop10Appearance.titleButtons : "win10") : Config.windows.buttonLook === "keys" ? "keys" : "glyphs",
+                "button_look": Theme.desktop10 ? desktop10ButtonLook : Config.windows.buttonLook === "keys" ? "keys" : "glyphs",
                 // Desktop 10 → Personalization → Colours → «Title bars and window borders»: the
                 // active bar in the accent, else white or dark as Windows 11's (an older
                 // angel-niri ignores the key and keeps the accent bars)
@@ -386,7 +397,7 @@ Singleton {
         applyStacking();
         memoryDaemon.tell();
     }
-    readonly property var _stackingLook: [Config.ready, Config.settingsUi.skin, GoldenGate.on, Theme.desktop10, Config.mac.greenButton, Config.halo.windows, Config.halo.enabled, Halo.strip, Halo.notch, String(Config.halo.screens), Config.windows.buttonLook, Config.desktop10Appearance.accentBorders, Config.desktop10Appearance.titleButtons, Config.desktop10Appearance.buttonsSide]
+    readonly property var _stackingLook: [Config.ready, Config.settingsUi.skin, GoldenGate.on, Theme.desktop10, Config.mac.greenButton, Config.halo.windows, Config.halo.enabled, Halo.strip, Halo.notch, String(Config.halo.screens), Config.windows.buttonLook, Config.desktop10Appearance.accentBorders, desktop10ButtonLook, Config.desktop10Appearance.buttonsSide]
     on_StackingLookChanged: applyStacking()
     Connections {
         target: Theme

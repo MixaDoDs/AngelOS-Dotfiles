@@ -382,7 +382,18 @@ CatPage {
         name: "games-background"
         title: I18n.t("Во время игры", "While a game runs")
         icon: "gamepad"
-        present: Niri.nativeMinimize || ScreenTune.nvidia
+        CatChoice {
+            label: I18n.t("Отключать эффекты", "Reduce effects")
+            combo: true
+            hint: I18n.t("Управляет анимациями и размытием. Ускорение игр и режим экономии работают отдельно.", "Controls animations and blur. Game performance and power saving work independently.")
+            model: [
+                { "label": I18n.t("Только в играх", "Games only"), "value": "games" },
+                { "label": I18n.t("Игры и полный экран", "Games and fullscreen"), "value": "fullscreen" },
+                { "label": I18n.t("Никогда", "Never"), "value": "never" }
+            ]
+            currentValue: Config.gaming.reduceEffects
+            onActivated: v => Config.gaming.reduceEffects = v
+        }
         CatChoice {
             present: Niri.nativeMinimize
             label: I18n.t("Фон во время игры", "The rest while gaming")

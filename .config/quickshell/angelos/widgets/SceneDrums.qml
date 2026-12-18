@@ -82,6 +82,30 @@ Scope {
         value: root.studio ? 1 : Math.max(0, Wallpapers.own(root.folder, "sceneModsGain")) / 100
     }
 
+    // Bass's hits come between the scene's ticks: played at once, each drew a frame of its own
+    // (~48 a second under music, not the scene's 24). They wait for the wall's next `time`, the
+    // loudest of each kind kept (11.12)
+    property var waiting: ({})
+    function hold(kind, args) {
+        const was = waiting[kind];
+        if (!was || args[0] >= was[0])
+            waiting[kind] = args;
+    }
+    Connections {
+        target: root.wall
+        enabled: root.hearsAny
+        function onTimeChanged() {
+            const w = root.waiting;
+            root.waiting = ({});
+            if (w.kick)
+                root.kicked(w.kick[0], w.kick[1], w.kick[2]);
+            if (w.snare)
+                root.snared(w.snare[0], w.snare[1]);
+            if (w.hat)
+                root.hatted(w.hat[0]);
+        }
+    }
+
     // every kick rings by how hard it hit, the hardest as the song's first ones
     function kicked(loud, punch, hype) {
         if (hearsBass) {
@@ -113,13 +137,13 @@ Scope {
         target: Bass
         enabled: root.hearsAny
         function onKicked() {
-            root.kicked(LyricsGlow.loud, Bass.punch, Bass.hype);
+            root.hold("kick", [LyricsGlow.loud, Bass.punch, Bass.hype]);
         }
         function onSnared() {
-            root.snared(LyricsGlow.loud, Bass.crack);
+            root.hold("snare", [LyricsGlow.loud, Bass.crack]);
         }
         function onHatted() {
-            root.hatted(LyricsGlow.loud);
+            root.hold("hat", [LyricsGlow.loud]);
         }
     }
     property bool listening: false

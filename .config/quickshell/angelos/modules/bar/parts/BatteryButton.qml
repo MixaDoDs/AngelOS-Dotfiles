@@ -28,18 +28,20 @@ PxButton {
     icon: ""
     text: ""
     checked: pop.visible
-    implicitWidth: hearts.width + (pct.visible ? pct.implicitWidth + Theme.u * 2 : 0) + (bolt.visible ? bolt.width + Theme.u * 2 : 0) + (hpad >= 0 ? hpad : Theme.u * 6)
+    implicitWidth: charge.implicitWidth + (hpad >= 0 ? hpad : Theme.u * 6)
     onClicked: pop.toggle()
     onRightClicked: Power.toggleEco()
 
     Row {
+        id: charge
         anchors.centerIn: parent
         spacing: Theme.u * 2
         PxHearts {
             id: hearts
+            visible: !Config.power.barPercentOnly
             anchors.verticalCenter: parent.verticalCenter
             count: 5
-            pixel: Math.max(1, Theme.u - 1)
+            pixel: Theme.desktop10 ? Theme.u : Math.max(1, Theme.u - 1)
             value: Power.percent / 100
             icon: root.hell ? "coal" : "heart"
             fill: root.low ? Theme.danger : root.hell ? Theme.hellAccent : root.barInk ? Theme.hellBarIcon : Theme.accent
@@ -48,7 +50,7 @@ PxButton {
         }
         PxIcon {
             id: bolt
-            visible: Power.charging || Power.holding
+            visible: !Config.power.barPercentOnly && (Power.charging || Power.holding)
             anchors.verticalCenter: parent.verticalCenter
             name: "bolt"
             pixel: Math.max(1, Theme.u - 1)
@@ -57,7 +59,7 @@ PxButton {
         }
         PxText {
             id: pct
-            visible: Config.power.barPercent
+            visible: Config.power.barPercent || Config.power.barPercentOnly
             anchors.verticalCenter: parent.verticalCenter
             text: Power.percent + "%"
             kind: "body"

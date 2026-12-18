@@ -154,12 +154,12 @@ Singleton {
         Niri.request({
             "Action": {
                 "SetCursorFx": {
-                    "on": !!c.motion && !Motion.still,
+                    "on": !!c.motion,
                     "size": c.motionFineSize ? Math.round(n(c.motionSize, 2) * 4) / 4 : Math.round(n(c.motionSize, 2)),
-                    "sway": n(c.motionSway, 1),
-                    "blur": n(c.motionBlur, 0),
-                    "bounce": n(c.motionBounce, 1),
-                    "shadow": n(c.motionShadow, 1),
+                    "sway": Motion.still ? 0 : n(c.motionSway, 1),
+                    "blur": Motion.still ? 0 : n(c.motionBlur, 0),
+                    "bounce": Motion.still ? 0 : n(c.motionBounce, 1),
+                    "shadow": Motion.still ? 0 : n(c.motionShadow, 1),
                     "shadow_dist": n(c.motionShadowDist, 1),
                     "shadow_soft": n(c.motionShadowSoft, 0)
                 }

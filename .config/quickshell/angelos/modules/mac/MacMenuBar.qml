@@ -322,13 +322,14 @@ PanelWindow {
             Row {
                 spacing: GoldenGate.px(4)
                 MacText {
-                    visible: Config.power.barPercent
+                    visible: Config.power.barPercent || Config.power.barPercentOnly
                     anchors.verticalCenter: parent.verticalCenter
                     text: Power.percent + " %"
                     size: GoldenGate.px(12)
                     color: win.ink
                 }
                 Item {
+                    visible: !Config.power.barPercentOnly
                     anchors.verticalCenter: parent.verticalCenter
                     width: GoldenGate.px(26)
                     height: GoldenGate.px(12)

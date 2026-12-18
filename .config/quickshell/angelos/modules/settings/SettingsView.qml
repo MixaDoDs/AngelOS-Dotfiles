@@ -613,6 +613,9 @@ Item {
     Binding {
         target: SettingsSearch
         property: "pageInfo"
+        // kept when the window goes (warmed behind Start, it goes 3 min later): restored, the
+        // search lost every page and built its index again (~0.2 s frozen) on each warm-up
+        restoreMode: Binding.RestoreNone
         value: {
             const m = {};
             for (const p of win.allPages) {
@@ -1055,6 +1058,9 @@ Item {
             layer.enabled: win.spread
             layer.effect: inkFx
             visible: current && !win.atHome
+            // built ahead (not on view): over several frames — built at once it froze the whole
+            // shell for ~270 ms each (bar, wallpaper, Halo), out of nowhere. On view: at once
+            asynchronous: !current
             active: !win.p5 && seen && (win.hostWindow ? win.hostWindow.visible || Shell.settingsWarm : true)
             onLoaded: if (current && win.pendingTarget)
                 targetTimer.restart()

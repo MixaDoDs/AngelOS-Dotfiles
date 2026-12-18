@@ -3,10 +3,10 @@
 places → «Every program where it was closed»; off by default: the owner's way is pins by hand).
 
 Listens to `niri msg -j event-stream`. Every floating window's last place (tile_pos_in_workspace_view)
-and size (window_size) is kept; at its closing, written by app-id to
+and size (window_size) is kept; periodically and on close, written by app-id to
 ~/.local/state/angelos/window-memory.json. When a program opens its first window (none of its own
-open) in Desktop, the window goes to that place and size (set-window-width/height,
-move-floating-window by id). Programs pinned by hand (angel-niri's windows.json) are left to
+open) in Desktop, angel-niri uses the saved geometry before the first frame.
+Older compositors use move-floating-window after mapping. Programs pinned by hand (angel-niri's windows.json) are left to
 their pins. The shell says whether Desktop is on: a line "desk on" / "desk off" on stdin.
 
   window-memory.py            the watcher (services/WindowConfig runs it)
@@ -15,6 +15,7 @@ their pins. The shell says whether Desktop is on: a line "desk on" / "desk off" 
 """
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -56,6 +57,22 @@ def niri(*args):
     return subprocess.run(["niri", "msg", *args], capture_output=True, text=True)
 
 
+def publish(mem):
+    path = os.environ.get("NIRI_SOCKET")
+    if not path:
+        return False
+    hints = {app: g for app, g in mem.items() if app not in SKIP} if desk else {}
+    try:
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(1)
+            sock.connect(path)
+            sock.sendall(json.dumps({"WindowMemory": hints}).encode() + b"\n")
+            with sock.makefile("rb") as reply:
+                return json.loads(reply.readline()) == {"Ok": "Handled"}
+    except (OSError, ValueError):
+        return False
+
+
 def outputs():
     try:
         out = {}
@@ -71,11 +88,15 @@ def outputs():
 class Memory:
     def __init__(self):
         self.mem = load()
+        self.native = False
         self.windows = {}      # id -> the window as last known
         self.geo = {}          # id -> {"x","y","w","h","output"}
         self.workspaces = {}   # id -> output
         self.seen = set()      # there at the start, or done with
         self.started = False
+        self.pending = {}
+        self.lock = threading.Lock()
+        self.timer = None
 
     def on_workspaces(self, wss):
         self.workspaces = {w["id"]: w.get("output") for w in wss}
@@ -85,17 +106,74 @@ class Memory:
         lay = w.get("layout") or {}
         pos, size = lay.get("tile_pos_in_workspace_view"), lay.get("window_size")
         if w.get("is_floating") and pos and size:
-            self.geo[w["id"]] = {
+            g = {
                 "x": round(pos[0]), "y": round(pos[1]),
                 "w": int(size[0]), "h": int(size[1]),
                 "output": self.workspaces.get(w.get("workspace_id")),
             }
+
+            wid = w["id"]
+            if self.geo.get(wid) != g:
+                self.geo[wid] = g
+                if desk and not w.get("is_minimized"):
+                    # Coalesce motion events. Shutdown can precede WindowClosed.
+                    with self.lock:
+                        self.pending[wid] = (w.get("app_id") or "", g, time.monotonic())
+                        if self.timer is None:
+                            self.schedule()
+
+    def schedule(self):
+        self.timer = threading.Timer(1, self.flush)
+        self.timer.daemon = True
+        self.timer.start()
+
+    def flush(self):
+        with self.lock:
+            self.timer = None
+            changed = False
+            for wid, (app, g, when) in list(self.pending.items()):
+                if time.monotonic() - when < 0.5:
+                    continue
+                del self.pending[wid]
+                if not desk or app in SKIP or g["w"] < MIN_W or g["h"] < MIN_H:
+                    continue
+                if self.mem.get(app) != g:
+                    self.mem[app] = g
+                    changed = True
+            if changed:
+                self.save()
+            if self.pending:
+                self.schedule()
+
+    def save(self):
+        save(self.mem)
+        if self.native:
+            publish(self.mem)
+
+    def new_session(self):
+        # Autostart may beat the shell. Don't rearrange windows on shell reload.
+        runtime = os.environ.get("XDG_RUNTIME_DIR")
+        socket = os.environ.get("NIRI_SOCKET")
+        if not runtime or not socket:
+            return False
+        marker = Path(runtime) / "angelos-window-memory-session"
+        try:
+            if marker.exists() and marker.read_text() == socket:
+                return False
+            marker.write_text(socket)
+            return True
+        except OSError:
+            return False
 
     def on_windows(self, ws):
         for w in ws:
             self.note(w)
             if not self.started:
                 self.seen.add(w["id"])
+        if not self.started and desk and self.new_session():
+            for w in ws:
+                if w.get("is_floating") and not w.get("is_minimized"):
+                    self.restore(w)
         self.started = True
 
     def on_opened_or_changed(self, w):
@@ -115,18 +193,21 @@ class Memory:
         w = self.windows.pop(wid, None)
         g = self.geo.pop(wid, None)
         self.seen.discard(wid)
+        with self.lock:
+            self.pending.pop(wid, None)
         if not w or not g or not w.get("is_floating") or not desk or w.get("is_minimized"):
             return
         app = w.get("app_id") or ""
         if app in SKIP or g["w"] < MIN_W or g["h"] < MIN_H:
             return
-        self.mem[app] = g
-        save(self.mem)
+        with self.lock:
+            self.mem[app] = g
+            self.save()
 
     def restore(self, w):
         app = w.get("app_id") or ""
         g = self.mem.get(app)
-        if not g or app in SKIP or not desk or pinned(app):
+        if self.native or not g or app in SKIP or not desk or pinned(app):
             return
         # the program's first window only: a second one and dialogs open as usual
         if any(o.get("app_id") == app and o["id"] != w["id"] for o in self.windows.values()):
@@ -141,11 +222,16 @@ class Memory:
             return
         outs = outputs()
         out = self.workspaces.get(w.get("workspace_id"))
+        target = g.get("output")
+        if target in outs and target != out:
+            moved = niri("action", "move-window-to-monitor", "--id", str(wid), target)
+            if moved.returncode == 0:
+                out = target
         sw, sh = outs.get(out) or next(iter(outs.values()), (1920, 1080))
         ww, wh = min(g["w"], sw), min(g["h"], sh)
         # kept on the screen (another monitor, another resolution)
-        x = max(0, min(g["x"], sw - min(ww, 120)))
-        y = max(0, min(g["y"], sh - 60))
+        x = max(0, min(g["x"], sw - ww))
+        y = max(0, min(g["y"], sh - wh))
         i = str(wid)
         niri("action", "set-window-width", "--id", i, str(ww))
         niri("action", "set-window-height", "--id", i, str(wh))
@@ -169,17 +255,27 @@ class Memory:
         return None
 
 
-def read_shell():
+def read_shell(m):
     global desk
     for line in sys.stdin:
         if line.startswith("desk "):
-            desk = line.split()[1] == "on"
+            with m.lock:
+                desk = line.split()[1] == "on"
+                if m.native:
+                    publish(m.mem)
     os._exit(0)   # the shell is gone
 
 
 def serve():
-    threading.Thread(target=read_shell, daemon=True).start()
+    global desk
+    if not sys.stdin.isatty():
+        first = sys.stdin.readline()
+        if not first:
+            return
+        desk = first.strip() == "desk on"
     m = Memory()
+    m.native = publish(m.mem)
+    threading.Thread(target=read_shell, args=(m,), daemon=True).start()
     while True:
         p = subprocess.Popen(["niri", "msg", "-j", "event-stream"], stdout=subprocess.PIPE, text=True)
         for line in p.stdout:
@@ -200,6 +296,8 @@ def serve():
                 m.on_closed(v["id"])
         p.wait()
         time.sleep(2)  # niri restarted: connect again
+        with m.lock:
+            m.native = publish(m.mem)
 
 
 def main():

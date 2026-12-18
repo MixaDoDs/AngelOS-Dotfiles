@@ -18,12 +18,16 @@ CatPage {
         CatToggle {
             label: I18n.t("Уменьшить прозрачность", "Reduce transparency")
             hint: GoldenGate.on ? I18n.t("стекло Golden Gate становится сплошным", "Golden Gate's glass turns solid") : I18n.t("панели сплошные, без размытия под ними", "solid panels, nothing blurred under them")
-            checked: GoldenGate.on ? Config.mac.reduceTransparency : !Config.appearance.blur
+            // in Desktop 10 one switch with Colours → Transparency effects, as on Windows, from both sides
+            checked: GoldenGate.on ? Config.mac.reduceTransparency : Theme.desktop10 ? !Theme.desktop10Glass : !Config.appearance.blur
             onToggled: v => {
-                if (GoldenGate.on)
+                if (GoldenGate.on) {
                     Config.mac.reduceTransparency = v;
-                else
+                } else {
                     Config.appearance.blur = !v;
+                    if (Theme.desktop10 && !v)
+                        Config.desktop10Appearance.transparency = true;
+                }
             }
         }
         CatToggle {

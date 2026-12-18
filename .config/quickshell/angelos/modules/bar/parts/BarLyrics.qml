@@ -24,6 +24,9 @@ Item {
     readonly property string line: Lyrics.current !== "" ? Lyrics.current : "♪ ~ ♪"
     readonly property real chrome: note.width + Theme.u * 6
     readonly property bool hell: Angel.demon && Config.y2k.hellLyrics
+    // Desktop 10's taskbar: as calm as Windows' own — the line whole, no typing and no caret, the
+    // old one up and out and the new one up into its place after it, the cover still on the left
+    readonly property bool calm: Theme.desktop10 && place === "bar" && !hell
     // the hell bar (BarItem): the circle's text colours even when the lyrics keep their own font
     property bool barInk: false
     readonly property string fontFamily: hell ? Theme.fontHell : Theme.fontBody
@@ -80,7 +83,7 @@ Item {
 
     // word by word (Lyrics.wordTimed): the words sung so far, no typewriter. The word just sung
     // rises into place (`fresh`, freshIn); the ones before it stand (`settled` characters)
-    readonly property bool byWord: Lyrics.wordTimed && Lyrics.current !== ""
+    readonly property bool byWord: !calm && Lyrics.wordTimed && Lyrics.current !== ""
     property int settled: 0
     component Probe: PxText {
         visible: false
@@ -128,6 +131,16 @@ Item {
         shown = line;
         glide.stop();
         scrollX = 0;
+        if (calm) {
+            typer.stop();
+            freshIn.stop();
+            typed = shown.length;
+            settled = typed;
+            if (visible)
+                calmSlide.restart();
+            startGlide();
+            return;
+        }
         if (byWord) {
             typer.stop();
             freshIn.stop();
@@ -343,8 +356,9 @@ Item {
         height: Theme.u * 12
         anchors.verticalCenter: parent.verticalCenter
         // note + text centred as one piece
-        x: Math.max(0, Math.round((root.width - root.chrome - Math.min(root.fullW, root.width - root.chrome)) / 2))
+        x: root.calm ? 0 : Math.max(0, Math.round((root.width - root.chrome - Math.min(root.fullW, root.width - root.chrome)) / 2))
         Behavior on x {
+            enabled: !root.calm
             NumberAnimation {
                 duration: Motion.ms(160)
                 easing.type: Easing.OutCubic
@@ -487,6 +501,54 @@ Item {
             onFinished: root.settled = root.typed
         }
 
+        ParallelAnimation {
+            id: calmSlide
+            NumberAnimation {
+                target: old
+                property: "anchors.verticalCenterOffset"
+                from: 0
+                to: -textBox.height * 0.6
+                duration: Motion.ms(200)
+                easing.type: Easing.InCubic
+            }
+            NumberAnimation {
+                target: old
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: Motion.ms(160)
+            }
+            SequentialAnimation {
+                // the old line is half gone before the new one shows: never one over the other
+                PropertyAction {
+                    target: cur
+                    property: "opacity"
+                    value: 0
+                }
+                PauseAnimation {
+                    duration: Motion.ms(90)
+                }
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: cur
+                        property: "anchors.verticalCenterOffset"
+                        from: textBox.height * 0.5
+                        to: 0
+                        duration: Motion.ms(240)
+                        easing.type: Easing.OutCubic
+                    }
+                    NumberAnimation {
+                        target: cur
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: Motion.ms(200)
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
+            onStopped: cur.opacity = 1
+        }
         ParallelAnimation {
             id: slide
             NumberAnimation {

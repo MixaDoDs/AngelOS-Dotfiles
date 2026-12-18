@@ -29,6 +29,8 @@ Item {
         ink: Theme.text
     }
     TextInput {
+        renderType: TextInput.NativeRendering
+        font.hintingPreference: Font.PreferFullHinting
         id: field
         x: lens.x + lens.width + 10
         width: parent.width - x - 12

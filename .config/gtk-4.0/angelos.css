@@ -16,7 +16,7 @@
 @define-color view_bg_color #101010;
 @define-color view_fg_color #ffffff;
 @define-color headerbar_bg_color #b146c2;
-@define-color headerbar_fg_color #aNaNaN;
+@define-color headerbar_fg_color #ffffff;
 @define-color headerbar_backdrop_color #2b2b2b;
 @define-color popover_bg_color #1f1f1f;
 @define-color popover_fg_color #ffffff;
@@ -48,7 +48,7 @@
     --view-bg-color: #101010;
     --view-fg-color: #ffffff;
     --headerbar-bg-color: #b146c2;
-    --headerbar-fg-color: #aNaNaN;
+    --headerbar-fg-color: #ffffff;
     --headerbar-backdrop-color: #2b2b2b;
     --popover-bg-color: #1f1f1f;
     --popover-fg-color: #ffffff;
@@ -68,6 +68,12 @@ window {
     --window-radius: 0px;
 }
 
+/* Windows 10's buttons: grey, a 2 px outline under the pointer, darker pressed; the label in
+   the regular weight (libadwaita makes it bold). The accent ones (suggested, toggled on) and the
+   destructive one spelt out with the same :not() chain, or the grey rule outweighs them. */
+button {
+    font-weight: normal;
+}
 button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize),
 dropdown > button,
 combobox > button {
@@ -83,19 +89,110 @@ dropdown > button:hover {
     border-color: #858585;
 }
 button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):active,
-button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked {
+dropdown > button:active {
     background-color: #666666;
     border-color: #666666;
 }
-button.suggested-action:not(.flat),
-button.default:not(.flat) {
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).suggested-action,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).default {
     background-color: #b146c2;
+    border-color: #b146c2;
     color: #ffffff;
 }
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).destructive-action {
+    background-color: #ff4f6d;
+    border-color: #ff4f6d;
+    color: #ffffff;
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked:hover,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).suggested-action:hover,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).default:hover {
+    background-color: mix(#b146c2, #ffffff, 0.15);
+    border-color: mix(#b146c2, #ffffff, 0.15);
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).destructive-action:hover {
+    background-color: mix(#ff4f6d, #ffffff, 0.15);
+    border-color: mix(#ff4f6d, #ffffff, 0.15);
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked:active,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).suggested-action:active,
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).default:active {
+    background-color: mix(#b146c2, #000000, 0.2);
+    border-color: mix(#b146c2, #000000, 0.2);
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize).destructive-action:active {
+    background-color: mix(#ff4f6d, #000000, 0.2);
+    border-color: mix(#ff4f6d, #000000, 0.2);
+}
+button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):disabled,
+dropdown > button:disabled {
+    background-color: #333333;
+    border-color: transparent;
+    color: alpha(#ffffff, 0.4);
+}
 button.flat,
-button.flat:hover,
-headerbar button:not(.close):not(.maximize):not(.minimize) {
+button.flat:hover {
     border-radius: 0;
+}
+/* the title bar's own buttons are flat on Windows: the title's colour, a wash under the pointer
+   (as the caption buttons, templates/gtk4-decor-desktop10.css); a popover opened from one is a
+   descendant here, its buttons go back to the grey */
+headerbar button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize) {
+    background-color: transparent;
+    border-color: transparent;
+    color: inherit;
+}
+headerbar button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):hover {
+    background-color: alpha(#ffffff, 0.1);
+    border-color: transparent;
+}
+headerbar button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):disabled {
+    background-color: transparent;
+    border-color: transparent;
+    color: alpha(#ffffff, 0.4);
+}
+headerbar button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):active,
+headerbar button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked {
+    background-color: alpha(#ffffff, 0.2);
+    color: inherit;
+}
+headerbar button {
+    border-radius: 0;
+}
+headerbar popover button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize) {
+    background-color: #333333;
+    color: #ffffff;
+}
+headerbar popover button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):hover {
+    background-color: #333333;
+    border-color: #858585;
+}
+headerbar popover button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):active {
+    background-color: #666666;
+    border-color: #666666;
+}
+headerbar popover button:not(.flat):not(.titlebutton):not(.link):not(.close):not(.maximize):not(.minimize):checked {
+    background-color: #b146c2;
+    border-color: #b146c2;
+    color: #ffffff;
+}
+headerbar .title,
+windowtitle > .title {
+    font-weight: normal;
+}
+/* list headers: the window's colour, a hairline between the columns, no grey slab */
+columnview > header > button,
+treeview > header > button {
+    background-color: transparent;
+    border: none;
+    border-right: 1px solid #3f3f3f;
+    border-radius: 0;
+    font-weight: normal;
+}
+columnview > header > button:hover,
+treeview > header > button:hover {
+    background-color: #414141;
 }
 entry,
 spinbutton,
@@ -151,6 +248,10 @@ progressbar > trough {
     background-color: #808080;
     border-radius: 0;
     min-height: 2px;
+}
+/* a progress bar's track is lighter than a slider's: Windows' BaseLow */
+progressbar > trough {
+    background-color: #3f3f3f;
 }
 scale > trough > highlight,
 progressbar > trough > progress {

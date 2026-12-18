@@ -14,7 +14,8 @@ PxButton {
 
     compact: true
     flat: true
-    checked: Awake.manual
+    // (Desktop 10: no plate under a tray icon, as Windows; the cup's brightness tells it)
+    checked: Awake.manual && !Theme.desktop10
     opacity: Awake.active ? 1 : 0.55
     icon: !Awake.active ? "coffeeCold" : steam ? "coffeeSteam" : "coffee"
     onClicked: Awake.set("toggle")

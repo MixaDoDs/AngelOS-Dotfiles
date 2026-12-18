@@ -1,15 +1,27 @@
 /* angelOS Desktop 10 window buttons — GTK 3, generated (templates/gtk3-decor-desktop10.css).
-   Windows' caption buttons on the trailing side (minimize,maximize,close) for GTK 3 apps and for
+   Windows' caption buttons on the selected side (minimize,maximize,close) for GTK 3 apps and for
    Firefox and Chromium drawing their title bars with GTK: 46 × 32 cells flush with the bar, the
-   glyphs Windows draws (angelos-assets/win-*.svg, ten pixels, one pixel thin, in the title's
-   colour; dimmed in an inactive window), a grey wash under the pointer, Windows' red under ×.
+   glyphs (angelos-assets/win-*.svg) in the title's colour, dimmed in an inactive window,
+   a grey wash under the pointer, red under ×.
    Every state is spelt out: adw-gtk3 gives title buttons a round light background on
    hover/active, -gtk-icon-effect and a transition, and its backdrop rules outweigh short ones. */
 headerbar,
+headerbar.default-decoration,
 .titlebar:not(headerbar) {
+    background-color: {{d10Title}};
+    background-image: none;
+    color: {{d10TitleText}};
     min-height: 32px;
-    padding-right: 0;
+    padding-{{d10ButtonEdge}}: 0;
     border-radius: 0;
+}
+headerbar:backdrop:not(.selection-mode),
+.titlebar:backdrop:not(.selection-mode) {
+    background-color: {{d10TitleInactive}};
+    color: {{d10TitleTextInactive}};
+}
+.default-decoration .title:backdrop {
+    color: {{d10TitleTextInactive}};
 }
 headerbar button.titlebutton:not(.appmenu),
 .titlebar button.titlebutton:not(.appmenu),
@@ -40,11 +52,13 @@ headerbar button.titlebutton:backdrop:active:not(.appmenu),
     background-color: transparent;
     background-repeat: no-repeat;
     background-position: center;
-    background-size: 10px 10px;
+    background-size: {{d10GlyphSize}}px {{d10GlyphSize}}px;
 }
 headerbar button.titlebutton:not(.appmenu) image,
 .titlebar button.titlebutton:not(.appmenu) image {
     opacity: 0;
+    /* Helium paints the symbolic icon itself, using the image colour even at zero opacity. */
+    color: transparent;
 }
 headerbar button.titlebutton.close:not(.appmenu),
 .titlebar button.titlebutton.close:not(.appmenu) {
@@ -58,14 +72,17 @@ headerbar button.titlebutton.minimize:not(.appmenu),
 .titlebar button.titlebutton.minimize:not(.appmenu) {
     background-image: url("angelos-assets/win-minimize.svg");
 }
+headerbar button.titlebutton.close:backdrop:not(.appmenu),
 headerbar:backdrop button.titlebutton.close:not(.appmenu),
 .titlebar:backdrop button.titlebutton.close:not(.appmenu) {
     background-image: url("angelos-assets/win-close-dim.svg");
 }
+headerbar button.titlebutton.maximize:backdrop:not(.appmenu),
 headerbar:backdrop button.titlebutton.maximize:not(.appmenu),
 .titlebar:backdrop button.titlebutton.maximize:not(.appmenu) {
     background-image: url("angelos-assets/win-maximize-dim.svg");
 }
+headerbar button.titlebutton.minimize:backdrop:not(.appmenu),
 headerbar:backdrop button.titlebutton.minimize:not(.appmenu),
 .titlebar:backdrop button.titlebutton.minimize:not(.appmenu) {
     background-image: url("angelos-assets/win-minimize-dim.svg");
@@ -74,7 +91,7 @@ headerbar button.titlebutton:hover:not(.appmenu),
 .titlebar button.titlebutton:hover:not(.appmenu),
 headerbar button.titlebutton:backdrop:hover:not(.appmenu),
 .titlebar button.titlebutton:backdrop:hover:not(.appmenu) {
-    background-color: alpha({{d10TitleText}}, 0.1);
+    background-color: alpha({{d10TitleText}}, {{d10Hover}});
 }
 headerbar button.titlebutton:active:not(.appmenu),
 .titlebar button.titlebutton:active:not(.appmenu),
@@ -86,7 +103,7 @@ headerbar button.titlebutton.close:hover:not(.appmenu),
 .titlebar button.titlebutton.close:hover:not(.appmenu),
 headerbar button.titlebutton.close:backdrop:hover:not(.appmenu),
 .titlebar button.titlebutton.close:backdrop:hover:not(.appmenu) {
-    background-color: #c42b1c;
+    background-color: {{d10Close}};
     background-image: url("angelos-assets/win-close-hover.svg");
 }
 headerbar button.titlebutton.close:active:not(.appmenu),

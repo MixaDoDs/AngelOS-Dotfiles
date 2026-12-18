@@ -135,7 +135,7 @@ Scope {
                 }
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Motion.ms(110)
+                        duration: win.win10 ? 0 : Motion.ms(110)
                     }
                 }
                 Behavior on scale {

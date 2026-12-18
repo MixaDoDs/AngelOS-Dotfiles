@@ -205,6 +205,8 @@ def assets(folder, pal):
     # Desktop 10: Windows' caption glyphs, in the title's colour and dimmed for an inactive window
     title, dim = pal.get("d10TitleText", "#ffffff"), pal.get("d10TitleTextInactive", "#9a9a9a")
     for name, path in WIN_GLYPHS.items():
+        if name == "maximize" and pal.get("d10ButtonLook") == "win11":
+            path = "M2 .5H8A1.5 1.5 0 0 1 9.5 2V8A1.5 1.5 0 0 1 8 9.5H2A1.5 1.5 0 0 1 .5 8V2A1.5 1.5 0 0 1 2 .5Z"
         write(folder / ASSETS / ("win-" + name + ".svg"), win_glyph(path, title))
         write(folder / ASSETS / ("win-" + name + "-dim.svg"), win_glyph(path, dim))
     write(folder / ASSETS / "win-close-hover.svg", win_glyph(WIN_GLYPHS["close"], "#ffffff"))
@@ -329,6 +331,12 @@ def live(pal):
     current = gsettings("org.gnome.desktop.interface", "gtk-theme")
     mac = pal.get("skin") == "goldengate"
     d10 = pal.get("skin") == "desktop10"
+    if d10:
+        # Match angel-niri's stacking_title.rs for both GTK versions.
+        size, hover, close = {"win11": (10, 0.06, "#c42b1c"), "angel": (9, 0.18, "#e84038")}.get(
+            pal.get("d10ButtonLook"), (10, 0.10, "#e81123"))
+        pal = dict(pal, d10GlyphSize=size, d10Hover=hover, d10Close=close,
+                   d10ButtonEdge="left" if pal.get("d10ButtonsSide") == "left" else "right")
     on = bool(pal.get("decorGtk")) or mac or d10
     tail = "-mac" if mac else "-desktop10" if d10 else ""
     decor3_tpl = SHELL / ("templates/gtk3-decor%s.css" % tail)

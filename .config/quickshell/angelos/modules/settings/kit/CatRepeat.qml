@@ -12,8 +12,15 @@ Item {
     // The page makes a row for every entry, all of them again for a new list: one list per object
     // made every row once per row, and a long list held the shell for seconds (#128). One per change
     property var made: []
+    // in the model's order (objects can come in another one while the model is still changing)
     function publish() {
-        entries = made.slice();
+        const out = [];
+        for (let i = 0; i < inst.count; i++) {
+            const o = inst.objectAt(i);
+            if (o && made.includes(o))
+                out.push(o);
+        }
+        entries = out;
     }
     Component.onCompleted: publish()
     Instantiator {

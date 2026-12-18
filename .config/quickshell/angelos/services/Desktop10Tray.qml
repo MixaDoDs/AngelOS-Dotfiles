@@ -7,7 +7,7 @@ import qs.config
 
 // Desktop 10's notification area, as Windows 10's: the tray apps chosen for the taskbar stand
 // there, the rest wait under «^»; the system icons (clock, volume, network, power, input
-// indicator, action center) can each be turned off. Settings → Personalization → Taskbar, and
+// indicator, action center, the cup of «Stay awake») can each be turned off. Settings → Personalization → Taskbar, and
 // the tray icon's own menu, change it.
 Singleton {
     id: root
@@ -43,7 +43,7 @@ Singleton {
     readonly property var hidden: items.filter(t => !onTaskbar(t))
 
     // «Turn system icons on or off»
-    readonly property var systemIds: ["clock", "volume", "network", "power", "layout", "actions"]
+    readonly property var systemIds: ["clock", "volume", "network", "power", "layout", "actions", "awake"]
     function systemOn(id) {
         const m = settings.systemTray || {};
         return m[id] !== false;
@@ -66,7 +66,8 @@ Singleton {
                 "bluetooth": "network",
                 "battery": "power",
                 "layout": "layout",
-                "bell": "actions"
+                "bell": "actions",
+                "awake": "awake"
             })[wid] || "";
     }
     // the tray's menu entry that moves an icon between the taskbar and «^»

@@ -46,9 +46,14 @@ CatPage {
                     "accelSpeed": v
                 })
         }
-        // set where the windows are laid out (Windows → Layout); here a link to it
+        CatToggle {
+            present: Theme.desktop10 && Niri.nativeMinimize
+            label: I18n.t("Фокус следует за мышью", "Focus follows mouse")
+            hint: I18n.t("Наведение передаёт ввод окну, сохраняя порядок окон.", "Hover to type without raising the window.")
+            checked: InputConfig.focusFollowsMouse
+            onToggled: c => InputConfig.save({ focusFollowsMouse: c })
+        }
         CatLink {
-            // angel-niri's Desktop: focus follows clicks only, the setting is hidden there
             present: !(Niri.nativeMinimize && WindowConfig.floatAll)
             label: I18n.t("Фокус следует за мышью", "Focus follows mouse")
             hint: InputConfig.focusFollowsMouse ? I18n.t("включено", "on") : I18n.t("выключено", "off")

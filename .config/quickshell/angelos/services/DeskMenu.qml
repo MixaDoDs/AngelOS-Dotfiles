@@ -553,16 +553,19 @@ Singleton {
         const items = [];
         if (w.is_floating && !Minimize.isMinimized(w)) {
             const layouts = SnapAssist.layoutsFor(Shell.screenByName(output));
-            const labels = [
-                [I18n.t("Левая половина", "Left half"), I18n.t("Правая половина", "Right half")],
-                [I18n.t("Верхний левый угол", "Top left"), I18n.t("Верхний правый угол", "Top right"),
-                 I18n.t("Нижний левый угол", "Bottom left"), I18n.t("Нижний правый угол", "Bottom right")]
-            ];
+            const labels = {
+                "left": I18n.t("Левая половина", "Left half"), "right": I18n.t("Правая половина", "Right half"),
+                "top": I18n.t("Верхняя половина", "Top half"), "bottom": I18n.t("Нижняя половина", "Bottom half"),
+                "left-third": I18n.t("Левая треть", "Left third"), "middle-third": I18n.t("Средняя треть", "Middle third"),
+                "right-third": I18n.t("Правая треть", "Right third"), "left-two-thirds": I18n.t("Левые две трети", "Left two thirds"),
+                "top-left": I18n.t("Верхний левый угол", "Top left"), "top-right": I18n.t("Верхний правый угол", "Top right"),
+                "bottom-left": I18n.t("Нижний левый угол", "Bottom left"), "bottom-right": I18n.t("Нижний правый угол", "Bottom right")
+            };
             items.push({
                 "id": "snapWindow",
                 "label": I18n.t("Прикрепить окно", "Snap window"),
-                "children": layouts.reduce((entries, layout, group) => entries.concat(layout.map((zone, index) => ({
-                    "label": labels[group][index],
+                "children": layouts.reduce((entries, layout) => entries.concat(layout.map(zone => ({
+                    "label": labels[zone],
                     "run": () => SnapAssist.snap(w.id, zone, layout, output)
                 }))), [])
             });
@@ -791,7 +794,8 @@ Singleton {
             });
         case "pinTask":
             {
-                if (!w.app_id)
+                // pins show only in Desktop 10's taskbar (Tasks.pinned)
+                if (!w.app_id || !Theme.desktop10)
                     return null;
                 const pins = Config.bar.taskPinned || [];
                 const on = pins.includes(w.app_id);

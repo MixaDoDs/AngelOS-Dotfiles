@@ -221,9 +221,46 @@ Singleton {
         return out;
     }
     readonly property var all: effective.left.concat(effective.center, effective.right)
+    // the widgets of the bar in use: Desktop 10's own taskbar, or angelOS's layout
     function has(id) {
-        return all.includes(id);
+        return (Theme.desktop10 ? desktop10All : all).includes(id);
     }
+
+    // Desktop 10: Windows 10's taskbar — Start, the search, Task View, the windows; then the
+    // angelOS widgets chosen for it (Taskbar → «From angelOS»), «^» (the hidden tray icons, there
+    // while any are hidden), the tray apps chosen for the taskbar, the system icons that are on
+    // (Desktop10Tray) and the corner that shows the desktop. The widgets sit left of the tray, as
+    // Windows' toolbars do, the lyrics in the middle; they are angelOS's own (BarItem), switched
+    // on one by one here.
+    readonly property var desktop10ExtraIds: ["runner", "lyrics", "media"].concat(pluginIds, ["eq", "peripherals"])
+    readonly property var desktop10Extras: {
+        const on = Config.desktop10Appearance.taskbarExtras || [];
+        return desktop10ExtraIds.filter(id => on.includes(id) && valid(id));
+    }
+    function setDesktop10Extra(id, on) {
+        const cur = (Config.desktop10Appearance.taskbarExtras || []).filter(x => x !== id);
+        Config.desktop10Appearance.taskbarExtras = on ? cur.concat([id]) : cur;
+        // its own switch elsewhere must be on too, or the widget never shows
+        if (!on)
+            return;
+        if (id === "lyrics")
+            Config.lyrics.enabled = true;
+        else if (id === "media")
+            Config.bar.showMedia = true;
+        else if (id === "peripherals")
+            Config.peripherals.show = true;
+    }
+    readonly property var desktop10: {
+        const d = Config.desktop10Appearance;
+        const sys = ["awake", "wired", "wifi", "bluetooth", "battery", "volume", "layout", "clock", "bell"].filter(id => Desktop10Tray.systemOn(Desktop10Tray.systemOf(id)));
+        return {
+            "left": ["start"].concat(d.search !== "hidden" ? ["desktop10-search"] : [], d.taskView ? ["desktop10-mission"] : [], ["tasks"]),
+            // the lyrics (and the run that takes their place) in the middle, as on angelOS's bar
+            "center": desktop10Extras.filter(id => id === "runner" || id === "lyrics"),
+            "right": desktop10Extras.filter(id => id !== "runner" && id !== "lyrics").concat(Desktop10Tray.hidden.length ? ["tray"] : [], Desktop10Tray.shown.map(t => "tray:" + t.id), sys, ["showdesk"])
+        };
+    }
+    readonly property var desktop10All: desktop10.left.concat(desktop10.center, desktop10.right)
 
     // move `id` to `section` ("left" | "center" | "right" | "hidden") at `index`
     function move(id, section, index) {

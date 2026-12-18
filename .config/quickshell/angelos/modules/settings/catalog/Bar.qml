@@ -161,7 +161,8 @@ CatPage {
                 { "id": "network", "label": I18n.t("Сеть", "Network") },
                 { "id": "power", "label": I18n.t("Питание", "Power") },
                 { "id": "layout", "label": I18n.t("Индикатор ввода", "Input Indicator") },
-                { "id": "actions", "label": I18n.t("Центр уведомлений", "Action Center") }
+                { "id": "actions", "label": I18n.t("Центр уведомлений", "Action Center") },
+                { "id": "awake", "label": I18n.t("Не выключать", "Stay awake") }
             ]
             delegate: Component {
                 CatToggle {
@@ -169,6 +170,35 @@ CatPage {
                     label: modelData.label
                     checked: Desktop10Tray.systemOn(modelData.id)
                     onToggled: c => Desktop10Tray.setSystem(modelData.id, c)
+                }
+            }
+        }
+    }
+    // angelOS's bar widgets on Desktop 10's taskbar, left of the tray (BarLayout.desktop10)
+    CatGroup {
+        name: "d10-extras"
+        present: Theme.desktop10
+        title: I18n.t("Из angelOS", "From angelOS")
+        CatNote {
+            dim: true
+            text: I18n.t("Лирика и «Забег» встают посередине панели, остальные виджеты angelOS — слева от значков трея. Каждый виден, только когда ему есть что показать.", "The lyrics and the build run sit in the middle of the taskbar, the other angelOS widgets left of the tray icons. Each shows only while it has something to show.")
+        }
+        CatRepeat {
+            model: BarLayout.desktop10ExtraIds.filter(id => BarLayout.valid(id))
+            delegate: Component {
+                CatToggle {
+                    required property var modelData
+                    readonly property var hints: ({
+                            "runner": I18n.t("Котик бежит, пока идёт сборка или обновление.", "A cat runs while a build or an update is going."),
+                            "lyrics": I18n.t("Строка песни, которая играет.", "The line of the song that is playing."),
+                            "media": I18n.t("Мини-плеер: название и кнопки.", "The mini player: the title and its buttons."),
+                            "eq": I18n.t("Полоски звука и эквалайзер по клику.", "Sound bars, the equalizer on a click."),
+                            "peripherals": I18n.t("Заряд мыши, клавиатуры и наушников.", "The mouse's, keyboard's and headphones' charge.")
+                        })
+                    label: BarLayout.info(modelData).label
+                    hint: hints[modelData] || ""
+                    checked: (Config.desktop10Appearance.taskbarExtras || []).includes(modelData)
+                    onToggled: c => BarLayout.setDesktop10Extra(modelData, c)
                 }
             }
         }

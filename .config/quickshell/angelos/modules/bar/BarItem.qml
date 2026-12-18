@@ -57,9 +57,9 @@ Loader {
     // compact "Windows": grows only as far as its buttons need, the next widgets follow right after (issue #16)
     readonly property real _maxWidth: !vertical && wid === "tasks" && (centered || (fillTasks && !Theme.desktop10 && Config.bar.tasksWidth === "compact")) && item ? Math.max(Theme.u * 16, item.naturalWidth) : Number.POSITIVE_INFINITY
     // Desktop 10: the notification area's icons stand close, as Windows 10's (a narrow cell each)
-    readonly property bool d10Narrow: Theme.desktop10 && !vertical && !!bar && (wid === "tray" || wid.startsWith("tray:") || ["wired", "wifi", "bluetooth", "battery", "volume"].includes(wid))
+    readonly property bool d10Narrow: Theme.desktop10 && !vertical && !!bar && (wid === "tray" || wid.startsWith("tray:") || ["awake", "wired", "wifi", "bluetooth", "volume"].includes(wid))
     readonly property int d10NarrowW: !!bar ? Math.max(24, Math.round(bar.itemHeight * 0.6)) : 0
-    Layout.minimumWidth: d10Narrow ? d10NarrowW : !vertical && wid === "tasks" ? Theme.u * 16 : !vertical && gridded && !!section ? section.cell : vertical && gridded && !!bar ? bar.itemHeight : -1
+    Layout.minimumWidth: Theme.desktop10 && !vertical && wid === "battery" && item ? item.implicitWidth : d10Narrow ? d10NarrowW : !vertical && wid === "tasks" ? Theme.u * 16 : !vertical && gridded && !!section ? section.cell : vertical && gridded && !!bar ? bar.itemHeight : -1
     // upright: the keys as wide as the bar's cell, one under another
     Layout.maximumWidth: d10Narrow ? d10NarrowW : _maxWidth
     Layout.preferredWidth: d10Narrow ? d10NarrowW : vertical ? (gridded && wid !== "tasks" && !!bar ? bar.itemHeight : -1) : wid === "tasks" ? (centered && item ? Math.max(Theme.u * 16, item.naturalWidth) : fillTasks ? Theme.u * 16 : Theme.u * 120) : hellBar && iconOnly ? bar.itemHeight : gridded && iconOnly && !!section ? section.cell : -1

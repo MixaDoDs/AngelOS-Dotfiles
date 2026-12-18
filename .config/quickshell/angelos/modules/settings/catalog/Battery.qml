@@ -56,14 +56,22 @@ CatPage {
         }
         CatToggle {
             label: I18n.t("Батарея на панели", "Battery on the bar")
-            hint: I18n.t("пять сердечек: каждое — 20 %; в аду — угли", "Five hearts, 20% each; coals in hell")
             checked: Config.power.showBattery
             onToggled: v => Config.power.showBattery = v
         }
-        CatToggle {
-            label: I18n.t("Проценты рядом", "Percentage next to it")
-            checked: Config.power.barPercent
-            onToggled: v => Config.power.barPercent = v
+        CatChoice {
+            present: Config.power.showBattery && !Serp.on
+            label: I18n.t("Показывать заряд", "Show charge")
+            model: [
+                {"label": I18n.t("Значок", "Icon"), "value": "icon"},
+                {"label": I18n.t("Значок и %", "Icon and %"), "value": "both"},
+                {"label": I18n.t("Только %", "Only %"), "value": "percent"}
+            ]
+            currentValue: Config.power.barPercentOnly ? "percent" : Config.power.barPercent ? "both" : "icon"
+            onActivated: v => {
+                Config.power.barPercentOnly = v === "percent";
+                Config.power.barPercent = v !== "icon";
+            }
         }
         CatToggle {
             label: I18n.t("Звук зарядки", "Charger sound")

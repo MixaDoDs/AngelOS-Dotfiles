@@ -205,11 +205,12 @@ CatPage {
             // a part of Golden Gate's menu bar, it keeps no strip and never hides (Mac → Appearance)
             present: !GoldenGate.haloInBar
             label: I18n.t("Окна и Нимб", "Windows and the Halo")
+            combo: true
             hint: ({
                     "bar": I18n.t("как меню-бар Mac: у Нимба своя полоса, окна начинаются и остаются под ним; раскрытая карточка всё равно ложится поверх", "Like a Mac's menu bar: the Halo has a strip of its own, windows start and stay below it; the open card still lies over them"),
                     "maximized": I18n.t("полосы нет: окна с заголовком angelOS встают до самого верха, заголовок обходит Нимб; браузер и окна со своим заголовком под Нимб не заезжают; это режим Desktop — в Ленте остаётся полоса", "No strip: windows with angelOS's title bar go up to the top, the bar steps around the Halo; the browser and windows with a title bar of their own keep clear of it; in Desktop only — in the Strip the Halo keeps a strip of its own"),
                     "hide": I18n.t("полосы нет: окно коснулось верха — Нимб прячется, подведи мышь к верхнему краю — вернётся; пока он спрятан, уведомления приходят в угол, а строка песни — в панель", "No strip: when a window touches the top the Halo hides; move the pointer to the top edge to bring it back; while it hides, notifications come to the corner and the song's line to the bar")
-                })[Config.halo.reserve ? Config.halo.windows : ""] || I18n.t("сейчас Нимб лежит поверх окон", "Now the Halo lies over the windows")
+                })[Config.halo.reserve ? Config.halo.windows : ""] || I18n.t("Нимб не занимает полосу и может перекрывать вкладки и заголовки окон.", "The Halo takes no space and may cover tabs and window titles.")
             model: [
                 {
                     "label": I18n.t("Полоса", "Strip"),
@@ -222,12 +223,16 @@ CatPage {
                 {
                     "label": I18n.t("Прячется", "Hides"),
                     "value": "hide"
+                },
+                {
+                    "label": I18n.t("Поверх окон", "Over windows"),
+                    "value": "over"
                 }
             ]
-            currentValue: Config.halo.reserve ? Config.halo.windows : ""
+            currentValue: Config.halo.reserve ? Config.halo.windows : "over"
             onActivated: v => {
-                Config.halo.windows = v;
-                Config.halo.reserve = true;
+                Config.halo.windows = v === "over" ? "bar" : v;
+                Config.halo.reserve = v !== "over";
             }
         }
         CatCustom {

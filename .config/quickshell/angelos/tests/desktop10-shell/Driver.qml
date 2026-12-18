@@ -73,6 +73,31 @@ ShellRoot {
                 "is_minimized": minimized, "is_focused": id === 1, "is_urgent": false, "title": "Редактор " + id
             };
         }
+        function checkWindowCoverage() {
+            const screen = Shell.screens[0], w = screen.width, h = screen.height;
+            const oldWindows = Niri.windows, oldDesks = Niri.workspaces;
+            Niri.workspaces = [{ id: 101, output: screen.name, is_active: true, active_window_id: 101 }];
+            function rect(id, x, width) {
+                return { id, workspace_id: 101, app_id: "Editor", layout: {
+                    window_size: [width, h], tile_pos_in_workspace_view: x === null ? null : [x, 0]
+                } };
+            }
+            Niri.windows = [rect(101, -w / 4, w * 0.75), rect(102, w / 2, w)];
+            check("snap-halves-cover-output", Shell.coveredScreen(screen.name));
+            Niri.windows = [rect(101, 0, w * 0.6), rect(102, w / 4, w * 0.6), rect(103, null, w / 2)];
+            check("overlap-and-unknown-position-do-not-add-area", !Shell.coveredScreen(screen.name));
+            Niri.windows = [rect(101, null, w * 0.95)];
+            check("single-window-at-coverage-threshold", Shell.coveredScreen(screen.name) && !Shell.fullscreenOn(screen.name));
+            Niri._handle(JSON.stringify({ WindowLayoutsChanged: { changes: [[101, rect(101, 0, w).layout]] } }));
+            Niri._bumpLayouts();
+            check("resize-to-full-screen", Shell.fullscreenOn(screen.name));
+            Niri._handle(JSON.stringify({ WindowLayoutsChanged: { changes: [[101, rect(101, w / 2, w).layout]] } }));
+            Niri._bumpLayouts();
+            check("drag-updates-coverage-without-resize", !Shell.coveredScreen(screen.name) && Shell.fullscreenOn(screen.name));
+            delete Niri._layouts[101];
+            Niri.windows = oldWindows;
+            Niri.workspaces = oldDesks;
+        }
         function checkDeskActions() {
             const requests = [];
             let failedMove = false;
@@ -161,6 +186,22 @@ ShellRoot {
                 Config.settingsUi.skin = "desktop10";
                 stage.check("desktop10-uses-tiles-with-classic-start-saved", StartPrefs.current === "tiles" && Config.bar.startStyle === "classic");
                 stage.check("desktop10-bar-has-layout-switcher", bar.layout.right.includes("layout"));
+                const appearance = Config.desktop10Appearance;
+                const saved = [appearance.accentBorders, appearance.accent, appearance.titleButtons];
+                appearance.accentBorders = true;
+                appearance.accent = "#181818";
+                appearance.titleButtons = "win11";
+                const darkBar = JSON.parse(ThemeExport.paletteText);
+                stage.check("gtk-dark-title", darkBar.d10TitleText === "#ffffff" && darkBar.decorText === "#ffffff" && darkBar.d10ButtonLook === "win11");
+                appearance.titleButtons = "win10";
+                stage.check("gtk-button-only-change", JSON.parse(ThemeExport.paletteText).d10ButtonLook === "win10");
+                appearance.accent = "#f4f4f4";
+                appearance.titleButtons = "angel";
+                const lightBar = JSON.parse(ThemeExport.paletteText);
+                stage.check("gtk-light-title", lightBar.d10TitleText === "#000000" && lightBar.browserBarText === "#000000" && lightBar.d10ButtonLook === "angel");
+                appearance.accentBorders = saved[0];
+                appearance.accent = saved[1];
+                appearance.titleButtons = saved[2];
                 const app = { "id": "org.example.NewApp", "name": "New App" };
                 const appMenu = start.appMenu(app, () => {});
                 const pin = appMenu.find(item => item.id === "pinTask");
@@ -182,7 +223,7 @@ ShellRoot {
                     "win": Object.assign({}, Niri.windows[0], { "is_floating": true }), "screen": "HDMI-A-1"
                 }).items;
                 stage.check("desktop10-window-menu-offers-snap-and-monitor",
-                    taskMenu.some(item => item.id === "snapWindow" && item.children.length >= 6)
+                    taskMenu.some(item => item.id === "snapWindow" && item.children.length >= 6 && item.children.every(zone => zone.label))
                     && taskMenu.some(item => item.id === "toMonitor")
                     && taskMenu.some(item => item.id === "pinTask"));
                 stage.check("desktop10-start-scale-is-independent", start.prefs.scale === 100);
@@ -209,14 +250,33 @@ ShellRoot {
                 stage.check("pixel-resumes-story", Story.enabled && Config.game.enabled);
                 Config.settingsUi.skin = "desktop10";
                 stage.check("desktop10-bar-is-bottom-with-left-saved", BarLayout.edge === "bottom" && Config.bar.edge === "left");
-                stage.check("desktop10-other-output-shows-its-active-desk-only", second.list.map(w => w.id).join(",") === "4");
+                stage.check("desktop10-includes-all-desks-and-outputs", second.list.length === 7);
                 const taskHost = Array.from(bar.children).reduce((all, item) => all.concat(Array.from(item.children)), []).find(section => section.ids && section.ids.includes("tasks"));
                 const tasks = taskHost && Array.from(taskHost.children).find(child => child.wid === "tasks")?.item;
-                stage.check("desktop10-filters-other-desks-and-groups-local-windows",
-                    tasks && (tasks.byKey["org.example.Editor"] || []).map(w => w.id).sort().join(",") === "1,2,5");
+                stage.check("desktop10-groups-in-opening-order-including-minimized",
+                    tasks && (tasks.byKey["org.example.Editor"] || []).map(w => w.id).join(",") === "1,2,3,4,5,6");
                 const taskFlick = tasks?.children.find(child => child.contentItem !== undefined);
                 const steam = taskFlick?.contentItem.children[0]?.children.find(child => child.win?.id === 7);
                 stage.check("desktop10-minimized-app-keeps-full-opacity", steam?.minimized && steam.opacity === 1);
+                const editors = taskFlick.contentItem.children[0].children.filter(child => child.appKey === "org.example.Editor");
+                stage.check("desktop10-one-button-per-app", editors.length === 1 && editors[0].group);
+                const editor = editors[0];
+                editor.activate();
+                const popup = PopupManager.registered.find(p => p.anchorItem === editor);
+                stage.check("desktop10-click-opens-group", popup?.visible && popup.pinned && popup.wins.length === 6);
+                if (popup) {
+                    const windows = Niri.taskWindows;
+                    Niri.taskWindows = windows.slice(0, 2);
+                    stage.check("desktop10-thumbnail-row", !popup.listMode && popup.wins.length === 2);
+                    Niri.taskWindows = Array.from({ length: 80 }, (_, i) => stage.windowOn(i + 1, 11, false));
+                    stage.check("desktop10-overflow-list-fits", popup.listMode && popup.implicitHeight <= popup.output.height - editor.height);
+                    editor.activate();
+                    stage.check("desktop10-repeat-click-dismisses", !popup.visible);
+                    editor.activate();
+                    Niri.taskWindows = [];
+                    stage.check("desktop10-last-window-dismisses-preview", !popup.visible && editor.ghost);
+                    Niri.taskWindows = windows;
+                }
                 stage.check("desktop10-start-fits-720p", start.height <= start.room);
                 Notifs.history = [{ "hid": 1, "appName": "Editor", "summary": "Build complete", "body": "", "time": Date.now() }];
                 stage.check("desktop10-actions-show-local-history", actions.history.length === 1);
@@ -227,6 +287,7 @@ ShellRoot {
                 actions.opened();
                 stage.check("desktop10-actions-opening-marks-history-as-read", Notifs.unread === 0);
                 stage.checkDeskActions();
+                stage.checkWindowCoverage();
                 render.start();
             }
         }

@@ -157,6 +157,21 @@ Singleton {
         layoutTick;
         return w ? _layouts[w.id] || w.layout || null : null;
     }
+    // Fullscreen checks only care about size. A move alone need not wake their bindings.
+    property int sizeTick: 0
+    function windowSizeOf(w) {
+        sizeTick;
+        return w ? (_layouts[w.id] || w.layout)?.window_size : null;
+    }
+    function _storeLayout(id, previous, layout) {
+        _layouts[id] = layout;
+        const a = previous?.window_size, b = layout?.window_size;
+        if (a?.[0] !== b?.[0] || a?.[1] !== b?.[1])
+            Qt.callLater(root._bumpSizes);
+    }
+    function _bumpSizes() {
+        sizeTick++;
+    }
     function withLayouts(list) {
         layoutTick;
         return list.map(w => {
@@ -588,7 +603,7 @@ Singleton {
                 const next = _keepWorkspace(d.window, old);
                 const was = _layouts[d.window.id] || (old ? old.layout : null);
                 if (next.layout) {
-                    _layouts[d.window.id] = next.layout;
+                    _storeLayout(d.window.id, was, next.layout);
                     if (JSON.stringify(was) !== JSON.stringify(next.layout))
                         Qt.callLater(root._bumpLayouts);
                 }
@@ -679,10 +694,10 @@ Singleton {
                 // the lists too — the taskbar and Alt+Tab sort by it
                 let order = false;
                 for (const [id, layout] of d.changes) {
-                    const w = windows.find(x => x.id === id);
-                    if (w && !_sameTaskPosition(_layouts[id] || w.layout, layout))
+                    const previous = _layouts[id] || windows.find(w => w.id === id)?.layout;
+                    if (!_sameTaskPosition(previous, layout) && windows.some(w => w.id === id))
                         order = true;
-                    _layouts[id] = layout;
+                    _storeLayout(id, previous, layout);
                 }
                 if (order)
                     _publishWindows(windows.map(w => {

@@ -64,7 +64,7 @@ Item {
                     "parallax": I18n.t("слои", "layers"),
                     "spatial": "3D"
                 })
-            readonly property string marks: Wallpapers.sceneOf(card.picture) ? I18n.t("сцена", "scene") : card.modelData !== card.picture ? words[card.effect] || "" : ["depth", "parallax", "spatial"].filter(m => !!card.made[m]).map(m => words[m]).join(" · ")
+            readonly property string marks: Wallpapers.videoOf(card.picture) ? I18n.t("видео", "video") : Wallpapers.sceneOf(card.picture) ? I18n.t("сцена", "scene") : card.modelData !== card.picture ? words[card.effect] || "" : ["depth", "parallax", "spatial"].filter(m => !!card.made[m]).map(m => words[m]).join(" · ")
             visible: marks !== ""
             anchors.left: parent.left
             anchors.bottom: parent.bottom

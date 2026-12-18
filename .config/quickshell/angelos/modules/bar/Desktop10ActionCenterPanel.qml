@@ -345,7 +345,7 @@ Rectangle {
                 }
             }
         }
-        // the brightness of this screen (ScreenTune: software, never on stream)
+        // Use the same backlight as the keys and OSD on the laptop panel.
         Row {
             width: parent.width
             height: 36
@@ -360,12 +360,13 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 40
                 flatChrome: true
-                from: 30
+                readonly property bool hardware: Backlight.available && root.screenName !== "" && root.screenName === Laptop.panel
+                from: hardware ? Math.round((Config.laptop.minBrightness || 0.02) * 100) : 30
                 to: 100
                 stepSize: 1
-                value: Math.round(ScreenTune.brightnessOf(root.screenName) * 100)
+                value: Math.round((hardware ? Backlight.level : ScreenTune.brightnessOf(root.screenName)) * 100)
                 suffix: "%"
-                onMoved: v => ScreenTune.setTune(root.screenName, "brightness", v / 100)
+                onMoved: v => hardware ? Backlight.set(v / 100, true) : ScreenTune.setTune(root.screenName, "brightness", v / 100)
             }
         }
     }

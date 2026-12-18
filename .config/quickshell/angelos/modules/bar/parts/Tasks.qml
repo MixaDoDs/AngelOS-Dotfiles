@@ -64,10 +64,12 @@ Item {
     function keyOf(w) {
         return stable ? appOf(w) : "@" + w.id;
     }
+    // Minimize and monitor changes must not shuffle the pictures under the pointer.
+    readonly property var openingOrder: stable ? list.slice().sort((a, b) => a.id - b.id) : list
     // the windows by button
     readonly property var byKey: {
         const m = {};
-        for (const w of list)
+        for (const w of Theme.desktop10 ? openingOrder : list)
             (m[keyOf(w)] = m[keyOf(w)] || []).push(w);
         return m;
     }
@@ -81,9 +83,12 @@ Item {
         else
             preview.visible = false;
     }
+    // pins are Desktop 10's: angelOS's own bar shows only what runs (the owner, 13.12)
     readonly property var pinned: {
+        if (!Theme.desktop10)
+            return [];
         const pins = (Config.bar.taskPinned || []).filter(k => typeof k === "string" && k !== "");
-        return Theme.desktop10 ? [...new Set(pins.map(k => AppLookup.key(k)))] : pins;
+        return [...new Set(pins.map(k => AppLookup.key(k)))];
     }
     // Desktop: the buttons stay where they are — by when the app came, or as dragged; the Strip:
     // in the order of the windows on the desk
@@ -91,7 +96,7 @@ Item {
     // the buttons' apps in order: the pinned ones, then the running ones
     readonly property var keys: {
         const run = [];
-        for (const w of stable ? list.slice().sort((a, b) => a.id - b.id) : list) {
+        for (const w of openingOrder) {
             const k = keyOf(w);
             if (!run.includes(k) && !pinned.includes(appOf(w)))
                 run.push(k);
@@ -233,8 +238,10 @@ Item {
     property Item hoverBtn: null
     function hovering(btn, on) {
         if (on) {
-            peekOff.stop();
-            peekWait.restart();
+            if (!Theme.desktop10) {
+                peekOff.stop();
+                peekWait.restart();
+            }
             hoverBtn = btn;
             if (preview.visible && preview.anchorItem !== btn)
                 showPreview(btn, false);
@@ -283,8 +290,16 @@ Item {
     }
     Component.onDestruction: peek(-1)
     function showPreview(btn, pin) {
+        dwell.stop();
+        if (btn.ghost || root.dragKey !== "")
+            return;
+        if (Theme.desktop10 && pin && preview.visible && preview.pinned && preview.anchorItem === btn) {
+            preview.visible = false;
+            return;
+        }
         if (preview.anchorItem !== btn)
             preview.visible = false;
+        leave.stop();
         preview.anchorItem = btn;
         preview.wins = btn.wins;
         preview.pinned = pin;
@@ -304,6 +319,7 @@ Item {
     }
     TaskPreview {
         id: preview
+        outputName: root.screenName
         above: root.above
         onHoveredChanged: if (!hovered)
             leave.restart()
@@ -425,7 +441,7 @@ Item {
                     readonly property var entry: ghost ? AppLookup.entry(appKey) : null
                     readonly property string title: win ? Niri.titleOf(win) || win.app_id || "?" : entry ? entry.name : appKey
                     Accessible.name: title
-                    Accessible.description: ghost ? I18n.t("Закреплено", "Pinned") : minimized ? I18n.t("Свёрнуто", "Minimized") : checked ? I18n.t("Активное окно", "Active window") : I18n.t("Открыто", "Open")
+                    Accessible.description: Theme.desktop10 && group ? I18n.t("Окон", "Windows") + " " + wins.length : ghost ? I18n.t("Закреплено", "Pinned") : minimized ? I18n.t("Свёрнуто", "Minimized") : checked ? I18n.t("Активное окно", "Active window") : I18n.t("Открыто", "Open")
                     x: root.vertical ? 0 : index * root.step
                     y: root.vertical ? index * root.step : 0
                     z: held ? 1 : 0
@@ -451,13 +467,38 @@ Item {
                     height: root.vertical ? root.cellH : flick.height
                     barInk: root.barInk
                     flatChrome: Theme.desktop10
+                    bare: Theme.desktop10
+                    // At rest only the underline splits. Both faces light up together.
                     Rectangle {
-                        visible: Theme.desktop10 && !btn.ghost && !btn.group
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width - Theme.u * 5
-                        height: btn.checked ? 3 : 2
-                        color: btn.minimized ? Theme.textDim : Theme.accent
+                        id: running
+                        visible: Theme.desktop10
+                        readonly property bool hot: over.hovered || (preview.visible && preview.anchorItem === btn)
+                        readonly property int inset: hot || btn.checked ? 1 : 5
+                        readonly property int tail: btn.group ? 5 : 0
+                        width: btn.width - (btn.group ? tail + 2 : 0)
+                        height: btn.height
+                        color: Qt.alpha(Theme.text, btn.pressed ? 0.24 : btn.checked ? (hot ? 0.22 : 0.16) : hot ? 0.11 : 0)
+                        Rectangle {
+                            x: parent.width + 2
+                            width: running.tail
+                            height: parent.height
+                            color: parent.color
+                            opacity: 0.55
+                        }
+                        Rectangle {
+                            visible: !btn.ghost
+                            x: running.inset
+                            anchors.bottom: parent.bottom
+                            width: parent.width - 2 * running.inset
+                            height: 2
+                            color: Theme.accent
+                            Rectangle {
+                                x: parent.width + 2
+                                width: running.tail
+                                height: parent.height
+                                color: parent.color
+                            }
+                        }
                     }
                     checked: !!win && win.is_focused
                     DragHandler {
@@ -535,7 +576,9 @@ Item {
                     }
                     opacity: minimized && !root.pixelTasks && !Theme.desktop10 ? 0.5 : 1
                     onClicked: {
+                        dwell.stop();
                         if (Theme.desktop10 && (btn.clickModifiers & Qt.ShiftModifier)) {
+                            preview.visible = false;
                             root.launch(appKey);
                             return;
                         }
@@ -551,11 +594,15 @@ Item {
                         for (const w of wins)
                             Niri.closeWindow(w.id);
                     }
-                    onMiddleClicked: if (ghost)
-                        root.launch(appKey)
-                    else if (Config.bar.taskMiddleClose)
+                    // On Desktop 10 the wheel click closes a thumbnail, never the entire group.
+                    onMiddleClicked: if (ghost || (Theme.desktop10 && group)) {
+                        dwell.stop();
+                        preview.visible = false;
+                        root.launch(appKey);
+                    } else if (Config.bar.taskMiddleClose)
                         closeAll()
                     onRightClicked: {
+                        dwell.stop();
                         preview.visible = false;
                         // a pinned app not running: no window to act on, the click unpins it
                         if (ghost) {
@@ -578,7 +625,7 @@ Item {
 
                     AppIcon {
                         id: ico
-                        x: (root.labels ? Theme.u * 4 : (btn.width - width) / 2) + ((btn.bare ? btn.pressed : btn.down) && !root.barInk && !Theme.desktop10 ? Theme.u : 0)
+                        x: Theme.desktop10 ? Math.round((running.width - width) / 2) : (root.labels ? Theme.u * 4 : (btn.width - width) / 2) + (btn.down && !root.barInk ? Theme.u : 0)
                         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                         anchors.verticalCenterOffset: (btn.down && !root.barInk && !Theme.desktop10 ? Theme.u : 0) - (root.pixelTasks && btn.group && !root.labels ? Theme.u * 2 : 0)
                         appId: btn.win ? btn.win.app_id || "" : btn.appKey
@@ -640,7 +687,7 @@ Item {
                     // Up to four marks for the app's windows. The wheel moves the highlight.
                     Item {
                         id: segs
-                        visible: btn.group
+                        visible: btn.group && !Theme.desktop10
                         readonly property int n: Math.min(4, btn.wins.length)
                         readonly property int front: btn.win && btn.win.is_focused ? Math.min(n - 1, btn.wins.indexOf(btn.win)) : -1
                         readonly property int w: root.pixelTasks ? Theme.u : Math.floor((btn.width - Theme.u * 4 - (n - 1) * Theme.u) / Math.max(1, n))

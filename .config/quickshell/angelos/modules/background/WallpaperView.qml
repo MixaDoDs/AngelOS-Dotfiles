@@ -18,6 +18,10 @@ Item {
     readonly property bool crop: Wallpapers.fillMode === Image.PreserveAspectCrop
     readonly property string target: Wallpapers.previewFor(screenName) || Wallpapers.resolve(screenName, activeWs ? activeWs.idx : 1)
     property string shown: ""
+    readonly property string movie: Wallpapers.videoOf(shown)
+    // At rest the transition shader only copies toTex. Draw that same Image directly
+    // and release the shader source, unless the layered/animated paths need it.
+    readonly property bool direct: progress >= 1 && !Theme.hell && !live.visible && !sceneWall.covers
     // decoded at the screen's real pixels: Qt reads sourceSize as physical
     // pixels, so logical ones blur the picture on a scaled monitor (issue #18)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
@@ -274,7 +278,7 @@ Item {
         asynchronous: true
         cache: true
         smooth: !sceneRect
-        visible: false
+        visible: root.direct
         onStatusChanged: {
             if (status === Image.Error)
                 Wallpapers.fit(path);
@@ -296,9 +300,9 @@ Item {
     ShaderEffectSource {
         id: toSrc
         textureSize: Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
-        sourceItem: toImg
-        hideSource: true
-        live: true
+        sourceItem: root.direct ? null : toImg
+        hideSource: !root.direct
+        live: !root.direct
         visible: false
     }
 
@@ -327,12 +331,10 @@ Item {
             fragmentShader: Qt.resolvedUrl("../../shaders/hell_backdrop.frag.qsb")
         }
 
-        // the transition, and at rest the still picture (p >= 1 draws just toTex) whenever
-        // LiveWall doesn't cover it: live off, hell, no mask yet, nothing alive in the picture
-        // (#98, #100). Off only under a drawn LiveWall: no second full-screen pass under it
+        // In hell the still remains inside the backdrop layer.
         ShaderEffect {
             anchors.fill: parent
-            visible: root.progress < 1 || !(live.visible || sceneWall.covers)
+            visible: root.progress < 1 || Theme.hell
             property var fromTex: fromSrc
             property var toTex: toSrc
             property real progress: root.progress
@@ -346,12 +348,26 @@ Item {
             fragmentShader: Qt.resolvedUrl("../../shaders/pixel_transition.frag.qsb")
         }
 
+        Loader {
+            id: movieLayer
+            anchors.fill: parent
+            readonly property bool playNow: root.movie !== "" && root.visible && !Shell.stillScreen(root.screenName)
+            active: root.movie !== "" && root.direct && !anim.running && Config.wallpaper.video
+                    && !Motion.still && StreamMode.effectsOn(root.screenName)
+                    && (!Power.discharging || Config.wallpaper.videoOnBattery)
+            sourceComponent: VideoWall {
+                path: root.movie
+                running: movieLayer.playNow
+                fit: Wallpapers.fillMode
+            }
+        }
+
         // the picture, half alive (stars, water): over it once a transition is over
         LiveWall {
             id: live
             anchors.fill: parent
             screenName: root.screenName
-            path: Wallpapers.sceneOf(root.shown) ? "" : root.shown
+            path: root.movie || Wallpapers.sceneOf(root.shown) ? "" : root.shown
             picture: toSrc
             allowed: root.crop && root.progress >= 1 && !anim.running
             levels: hearing.item ? hearing.item.levels : []

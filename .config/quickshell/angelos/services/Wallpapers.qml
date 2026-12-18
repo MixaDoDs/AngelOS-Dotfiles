@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtCore
 import Quickshell
 import Quickshell.Io
 import qs.config
@@ -20,6 +21,11 @@ Singleton {
     property var images: []                  // heaven's pictures (Config.wallpaper.dir, not the Hell pack)
     property var hellImages: []              // hell's: the Hell pack, its cache, the drawn hells
     property var scenes: ({})                // a layered scene's picture -> its folder (widgets/SceneWall)
+    // Only the explicit video imports pair with a movie. A regular JPEG stays a JPEG.
+    function videoOf(path) {
+        const p = origin(path) || "";
+        return /\.(mp4|webm)\.angel\.jpg$/i.test(p) ? p.slice(0, -".angel.jpg".length) : "";
+    }
     function sceneOf(path) {
         return scenes[path] || "";
     }
@@ -170,7 +176,11 @@ Singleton {
         }
     }
     readonly property var list: hellOn ? hellImages : images
-    readonly property string hellPack: Config.home + "/Pictures/Hell"
+    readonly property string picturesDir: {
+        const path = decodeURIComponent(StandardPaths.writableLocation(StandardPaths.PicturesLocation).toString().slice(7)).replace(/\/$/, "");
+        return path === Config.home || !path ? Config.home + "/.local/share/angelos/Pictures" : path;
+    }
+    readonly property string hellPack: picturesDir + "/Hell"
     readonly property string hellCache: Config.home + "/.local/share/angelos/hell-pack"
     readonly property string hellDrawn: Config.home + "/.local/share/angelos/hell"
     // the paintings are there (installed or fetched once), or only the drawn hells
@@ -204,8 +214,8 @@ Singleton {
         const t = transitions[index];
         return t && t.ms ? t.ms : Config.wallpaper.duration;
     }
-    readonly property string dir: hellOn ? hellPack : Config.expand(Config.wallpaper.dir)
-    readonly property string heavenDir: Config.expand(Config.wallpaper.dir)
+    readonly property string dir: hellOn ? hellPack : heavenDir
+    readonly property string heavenDir: Config.wallpaper.dir === "~/Pictures" ? picturesDir : Config.expand(Config.wallpaper.dir)
 
     function key(output, idx) {
         return output + ":" + idx;
@@ -404,6 +414,10 @@ Singleton {
     function _group(paths, m) {
         const byKey = {}, heads = [], members = {}, copies = [], here = new Set(paths);
         for (const p of paths) {
+            if (videoOf(p)) {
+                heads.push(p);
+                continue;
+            }
             const k = (m[p] || {}).key || p;
             // a copy of a picture that is here too (not of one outside the list)
             if ((m[p] || {}).dup && here.has(m[p].dup)) {
@@ -439,6 +453,9 @@ Singleton {
         return members(a).some(p => other.includes(p));
     }
     function nameOf(path) {
+        const movie = videoOf(path);
+        if (movie)
+            return movie.slice(movie.lastIndexOf("/") + 1);
         // a scene is called by its folder, not by its reference picture
         const sc = sceneOf(path);
         if (sc)
@@ -558,7 +575,7 @@ Singleton {
     // every big release brings its own (drawn by the author): Pictures/AngelOS/NN-name/ with a
     // release.json {number, codename, date, files}, put into ~/Pictures by the installer. A fresh
     // system shows the newest; a system with a picture of its own is asked once per release.
-    readonly property string releasesDir: Config.home + "/Pictures/AngelOS"
+    readonly property string releasesDir: picturesDir + "/AngelOS"
     property var releases: []          // newest first: {number, codename, date, dir, walls: [{name, day, night}], main}
     readonly property var latestRelease: releases.length ? releases[0] : null
     // for the lists: a wallpaper shipped again with a later release is shown with that one only
@@ -715,10 +732,10 @@ Singleton {
         else
             Config.desktop10Wall.fallback = checkPick(path);
     }
-    readonly property bool desktop10Picking: desktop10Picker.running
+    readonly property bool desktop10Picking: desktop10Picker.running || importer.running
     property string desktop10PickerError: ""
     function pickDesktop10File(scope, output, workspace) {
-        if (!desktop10 || desktop10Picker.running)
+        if (!desktop10 || desktop10Picking)
             return;
         desktop10Picker.destination = {scope, output, workspace};
         desktop10PickerError = "";
@@ -727,7 +744,7 @@ Singleton {
     Process {
         id: desktop10Picker
         property var destination: ({})
-        command: ["python3", Quickshell.shellDir + "/scripts/pick-file.py", "--remember", "desktop10-background", I18n.t("Выбрать фоновое изображение", "Choose a background image"), I18n.t("Изображения", "Images"), "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"]
+        command: ["python3", Quickshell.shellDir + "/scripts/pick-file.py", "--remember", "desktop10-background", I18n.t("Выбрать фон", "Choose background")].concat(root.wallFilters)
         onExited: code => {
             if (code > 1)
                 root.desktop10PickerError = I18n.t("Не удалось открыть окно выбора файла.", "The file chooser could not open.");
@@ -738,7 +755,10 @@ Singleton {
                 if (!root.desktop10 || !path.startsWith("/"))
                     return;
                 const d = desktop10Picker.destination;
-                root.setDesktop10Background(d.scope, d.output, d.workspace, path);
+                if (/\.(mp4|webm)$/i.test(path))
+                    root.importFiles([path], d);
+                else
+                    root.setDesktop10Background(d.scope, d.output, d.workspace, path);
             }
         }
     }
@@ -987,14 +1007,15 @@ Singleton {
     // Copied into the folder (the same file already there is skipped, another one of that name
     // gets a -2), with a picture's .scene.json (the live wallpaper's hints); then a new scan.
     // The choosers open where the last pick was (scripts/pick-file.py --remember), not in ~ ----
+    readonly property var wallFilters: [I18n.t("Картинки и видео", "Pictures and videos"), "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp", "*.mp4", "*.webm", "*.MP4", "*.WEBM"]
     property string importNote: ""
-    readonly property bool importing: importer.running || addPicker.running || dirPicker.running
-    function importFiles(paths) {
-        paths = (paths || []).filter(f => /\.(png|jpe?g|webp|gif|bmp)$/i.test(f));
-        if (paths.length === 0 || importer.running)
+    readonly property bool importing: importer.running || addPicker.running || dirPicker.running || desktop10Picker.running
+    function importFiles(paths, destination) {
+        if (!paths || !paths.length || importer.running || !heavenDir.startsWith("/"))
             return;
         importNote = "";
-        importer.command = ["sh", "-c", 'd="$1"; shift; mkdir -p "$d" || exit 1; n=0; k=0; for f; do [ -f "$f" ] || continue; case "$f" in "$d"/*) k=$((k+1)); continue;; esac; b=$(basename "$f"); t="$d/$b"; if [ -e "$t" ]; then if cmp -s "$f" "$t"; then k=$((k+1)); continue; fi; s="${b%.*}"; e="${b##*.}"; i=2; while [ -e "$d/$s-$i.$e" ]; do i=$((i+1)); done; t="$d/$s-$i.$e"; fi; cp "$f" "$t" && n=$((n+1)); sc="${f%.*}.scene.json"; [ -f "$sc" ] && cp -n "$sc" "${t%.*}.scene.json"; done; echo "$n $k"', "sh", heavenDir].concat(paths);
+        importer.destination = destination || null;
+        importer.command = ["python3", Quickshell.shellDir + "/scripts/wall-import.py", heavenDir, String(Config.wallpaper.videoPosterSecond)].concat(paths);
         importer.running = true;
     }
     function pickToImport() {
@@ -1007,17 +1028,31 @@ Singleton {
     }
     Process {
         id: importer
+        property var destination: null
         stdout: StdioCollector {
             onStreamFinished: {
-                const [n, k] = text.trim().split(" ").map(x => parseInt(x) || 0);
-                root.importNote = n > 0 ? I18n.t("Добавлено: ", "Added: ") + n + (k ? I18n.t(" (уже были: ", " (already there: ") + k + ")" : "") : k ? I18n.t("Эти обои уже в папке", "These are in the folder already") : I18n.t("Ничего не скопировалось", "Nothing was copied");
+                let r;
+                try { r = JSON.parse(text); } catch (e) { r = {failed: 1}; }
+                const d = importer.destination;
+                const error = I18n.t("Не удалось добавить файл. Проверь формат, время кадра и место на диске.", "Couldn't add file. Check the format, frame time and free space.");
+                root.importNote = r.added ? I18n.t("Добавлено: ", "Added: ") + r.added : r.skipped ? I18n.t("Уже в папке", "Already in folder") : "";
+                if (r.failed)
+                    root.importNote += (root.importNote ? " · " : "") + error;
+                if (d && root.desktop10) {
+                    if (r.first)
+                        root.setDesktop10Background(d.scope, d.output, d.workspace, r.first);
+                    else
+                        root.desktop10PickerError = error;
+                } else if (r.first && WallPicker.open && !root.hellOn) {
+                    WallPicker.select(r.first);
+                }
                 root.scan();
             }
         }
     }
     Process {
         id: addPicker
-        command: ["python3", Quickshell.shellDir + "/scripts/pick-file.py", "--multi", "--remember", "wallpaper-add", I18n.t("angelOS — добавить обои", "angelOS — add wallpapers"), I18n.t("Картинки", "Pictures"), "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"]
+        command: ["python3", Quickshell.shellDir + "/scripts/pick-file.py", "--multi", "--remember", "wallpaper-add", I18n.t("angelOS — добавить обои", "angelOS — add wallpapers")].concat(root.wallFilters)
         stdout: StdioCollector {
             onStreamFinished: root.importFiles(text.split("\n").filter(l => l !== ""))
         }

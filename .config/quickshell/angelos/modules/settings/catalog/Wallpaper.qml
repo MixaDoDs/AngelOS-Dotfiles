@@ -69,7 +69,7 @@ CatPage {
             onActivated: v => background.scope = v
         }
         CatButton {
-            label: I18n.t("Изображение", "Image")
+            label: I18n.t("Картинка или видео", "Picture or video")
             hint: Wallpapers.desktop10PickerError || background.current.replace(Config.home + "/", "~/")
             text: I18n.t("Выбрать файл…", "Browse files…")
             icon: "image"
@@ -219,7 +219,7 @@ CatPage {
             present: !page.hell
             label: I18n.t("Папка", "Folder")
             id: dirField
-            text: Config.wallpaper.dir
+            text: Wallpapers.heavenDir.replace(Config.home + "/", "~/")
             onEditingFinished: Config.wallpaper.dir = text
             CatButton {
                 compact: true
@@ -240,7 +240,7 @@ CatPage {
         CatCustom {
             present: !page.hell
             label: I18n.t("Добавить обои", "Add wallpapers")
-            hint: Wallpapers.importNote || I18n.t("Скопирует картинки в папку выше. Можно перетащить файлы прямо сюда из файлового менеджера", "Copies the pictures into the folder above. Files can be dragged right here from the file manager")
+            hint: Wallpapers.importNote || I18n.t("Скопирует картинки и видео MP4 или WebM в папку выше. Можно перетащить файлы прямо сюда из файлового менеджера", "Copies pictures and MP4 or WebM videos into the folder above. Files can be dragged right here from the file manager")
             CatBox {
                 PxBox {
                     // wide enough for the button and the words (they are longer in Russian)
@@ -283,6 +283,34 @@ CatPage {
             }
         }
     }
+    CatGroup {
+        name: "video"
+        title: I18n.t("Видеообои", "Video wallpapers")
+        icon: "image"
+        present: !page.hell
+        CatToggle {
+            label: I18n.t("Проигрывать видео", "Play videos")
+            hint: I18n.t("MP4 и WebM идут по кругу без звука. Под окнами, в игре и при блокировке видео останавливается.", "MP4 and WebM loop silently. Playback stops when covered, in a game or while locked.")
+            checked: Config.wallpaper.video
+            onToggled: c => Config.wallpaper.video = c
+        }
+        CatToggle {
+            present: Power.hasBattery && Config.wallpaper.video
+            label: I18n.t("Играть от батареи", "Play on battery")
+            checked: Config.wallpaper.videoOnBattery
+            onToggled: c => Config.wallpaper.videoOnBattery = c
+        }
+        CatSpin {
+            label: I18n.t("Кадр при импорте", "Poster time on import")
+            hint: I18n.t("Секунда видео для палитры, входа и блокировки. Выбери до добавления файла. Ноль — первый кадр.", "Time in seconds for the palette, login and lock screen. Set before adding a file. Zero uses the first frame.")
+            from: 0
+            to: 86400
+            stepSize: 1
+            value: Config.wallpaper.videoPosterSecond
+            suffix: I18n.t(" с", " s")
+            onMoved: v => Config.wallpaper.videoPosterSecond = v
+        }
+    }
     // half-alive wallpapers (services/LiveWalls): what in the picture may move a little
     CatGroup {
         id: liveGroup
@@ -304,7 +332,7 @@ CatPage {
         }
         Component.onCompleted: LiveWalls.request(path)
         onPathChanged: LiveWalls.request(path)
-        present: Wallpapers.sceneOf(path) === ""
+        present: Wallpapers.sceneOf(path) === "" && !Wallpapers.videoOf(path)
         CatNote {
             dim: true
             text: I18n.t("Ночное небо, вода и огоньки на картинке чуть оживают: звёзды мерцают, вода рябит, окна поблёскивают.", "Night sky, water and lights in the picture come a little alive: stars twinkle, water ripples, windows glint.")

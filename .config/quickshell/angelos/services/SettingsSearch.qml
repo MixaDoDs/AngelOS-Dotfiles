@@ -552,15 +552,20 @@ Singleton {
         warmer.restart();
     }
     // the first keystrokes that pull in a synonym group ("ра" → размер, размытие…)
-    // would match ~30 words at once; match them in the background, a few per frame
+    // would match ~30 words at once; match them in the background, a few ms a frame (twelve
+    // words a tick took 10–60 ms: a dropped frame every tick for half a second)
     property var _warm: []
     Timer {
         id: warmer
         interval: 16
         repeat: true
         onTriggered: {
-            for (let k = 0; k < 12 && root._warm.length; k++)
+            const until = Date.now() + 3;
+            while (root._warm.length) {
                 root.hitsFor(root._warm.shift());
+                if (Date.now() >= until)
+                    break;
+            }
             if (!root._warm.length)
                 stop();
         }

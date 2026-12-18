@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disable niri animations and compositor effects while a window covers an output.
+"""Reduce niri effects in games, optionally for any window covering an output.
 
 angelOS's Settings → Appearance → Motion "off" (settings.json appearance.motion) keeps niri's
 animations off all the time, effects untouched; angelOS runs this once when it changes. A
@@ -131,6 +131,18 @@ def eco() -> bool:
 def esports() -> bool:
     """angelOS's esports power profile: a game all the time"""
     return ESPORTS_FLAG.exists()
+
+
+def effects_policy() -> str:
+    try:
+        value = (json.loads(SETTINGS.read_text()).get("gaming") or {}).get("reduceEffects")
+        return value if value in ("games", "fullscreen", "never") else "games"
+    except (OSError, ValueError, AttributeError):
+        return "games"
+
+
+def reduce_effects(state, playing: bool, policy: str) -> bool:
+    return policy != "never" and (playing or (policy == "fullscreen" and state.covering() is not None))
 
 
 def still() -> bool:
@@ -730,7 +742,7 @@ class Hysteresis:
 
 def apply(on: bool, dry_run: bool = False) -> bool:
     """Write the config for `on` and reload niri; return False if already there."""
-    text = ON if on or esports() else ECO if eco() else STILL if still() else OFF
+    text = ON if on else ECO if eco() else STILL if still() else OFF
     try:
         if CFG.read_text() == text:
             return False
@@ -808,21 +820,27 @@ def _watch(hyst: Hysteresis, game: Hysteresis, dry_run: bool, wake: int, focus: 
             assert proc.stdout is not None
             fd = proc.stdout.fileno()
             state = State()
+            policy = effects_policy()
+            sports = esports()
             buf = b""
             while True:
                 waits = [t for t in (hyst.timeout(time.monotonic()), game.timeout(time.monotonic())) if t is not None]
                 ready, _, _ = select.select([fd, wake], [], [], min(waits) if waits else None)
                 if wake in ready:
                     os.read(wake, 64)
-                    if state.ready:
-                        now = time.monotonic()
-                        hyst.update(state.covering() is not None or esports(), now)
-                        game.update(state.game() is not None or esports(), now)
-                        # the esports profile left: no alt-tab to wait out
-                        if game.pending is False and state.game() is None:
-                            game.deadline = now
-                    result = hyst.poll(time.monotonic())
-                    boosted = game.poll(time.monotonic())
+                    policy = effects_policy()
+                    if not state.ready:
+                        continue
+                    now = time.monotonic()
+                    leaving_sports = sports
+                    sports = esports()
+                    playing = state.game() is not None or sports
+                    result = hyst.update(reduce_effects(state, playing, policy), now)
+                    boosted = game.update(playing, now)
+                    if leaving_sports and not playing and game.pending is False:
+                        # Leaving the manual profile isn't an Alt-Tab.
+                        game.deadline = now
+                        boosted = game.poll(now)
                 elif ready:
                     chunk = os.read(fd, 1 << 16)
                     if not chunk:
@@ -839,8 +857,9 @@ def _watch(hyst: Hysteresis, game: Hysteresis, dry_run: bool, wake: int, focus: 
                         focus.move(boost_pids(win))
                         stretch_games(state.windows)
                     now = time.monotonic()
-                    result = hyst.update(state.covering() is not None or esports(), now)
-                    boosted = game.update(state.game() is not None or esports(), now)
+                    playing = state.game() is not None or sports
+                    result = hyst.update(reduce_effects(state, playing, policy), now)
+                    boosted = game.update(playing, now)
                 else:
                     result = hyst.poll(time.monotonic())
                     boosted = game.poll(time.monotonic())
@@ -867,7 +886,7 @@ def main() -> None:
         state.load_snapshot()
     except (subprocess.CalledProcessError, json.JSONDecodeError, FileNotFoundError):
         pass
-    on = state.covering() is not None
+    on = reduce_effects(state, state.game() is not None or esports(), effects_policy())
     commit(on, state, dry_run)
     # only the watcher itself: SIGUSR1 kills a process that does not expect it
     try:

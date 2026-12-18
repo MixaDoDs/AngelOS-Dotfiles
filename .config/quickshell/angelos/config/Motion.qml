@@ -25,7 +25,8 @@ Singleton {
     property bool eco: false
     property bool gaming: false // services/Shell sets it
     readonly property string chosen: levels.includes(Config.appearance.motion) ? Config.appearance.motion : "full"
-    readonly property string level: eco || gaming ? "off" : chosen
+    readonly property string reduction: Config.gaming.reduceEffects
+    readonly property string level: eco || (gaming && reduction !== "never") ? "off" : chosen
     readonly property bool calm: level !== "full"
     readonly property bool still: level === "off"
     // an animation's length: nothing while `off`
@@ -57,8 +58,23 @@ Singleton {
 
     // niri's animations: niri-game-mode is the one that writes them (cfg/game-mode.kdl); it
     // reads this setting, a run now applies it (the watching service keeps it)
-    onStillChanged: if (Config.ready)
-        niri.running = true
+    // The watcher reads the settings file, so flush the debounced change first.
+    onReductionChanged: if (Config.ready)
+        sync.restart()
+    onChosenChanged: if (Config.ready)
+        sync.restart()
+    Timer {
+        id: sync
+        interval: 100
+        onTriggered: {
+            if (niri.running) {
+                restart();
+                return;
+            }
+            Config.flush();
+            niri.running = true;
+        }
+    }
     Process {
         id: niri
         command: ["sh", "-c", "command -v niri-game-mode >/dev/null && exec niri-game-mode >/dev/null 2>&1; exit 0"]

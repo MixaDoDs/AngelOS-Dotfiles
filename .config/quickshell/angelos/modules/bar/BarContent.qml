@@ -84,20 +84,9 @@ Item {
         }
         return out;
     }
-    // Desktop 10: Windows 10's taskbar — Start, the search, Task View, the windows; then «^» (the
-    // hidden tray icons, there while any are hidden), the tray apps chosen for the taskbar, the
-    // system icons that are on (Desktop10Tray) and the corner that shows the desktop
-    readonly property var desktop10Layout: {
-        const d = Config.desktop10Appearance;
-        const sys = ["wired", "wifi", "bluetooth", "battery", "volume", "layout", "clock", "bell"].filter(id => Desktop10Tray.systemOn(Desktop10Tray.systemOf(id)));
-        return {
-            "left": ["start"].concat(d.search !== "hidden" ? ["desktop10-search"] : [], d.taskView ? ["desktop10-mission"] : [], ["tasks"]),
-            "center": [],
-            "right": (Desktop10Tray.hidden.length ? ["tray"] : []).concat(Desktop10Tray.shown.map(t => "tray:" + t.id), sys, ["showdesk"])
-        };
-    }
-    readonly property var layout: Theme.desktop10 ? desktop10Layout : BarLayout.effective
-    readonly property bool lyricsShown: !Theme.desktop10 && BarLayout.has("lyrics") && Config.lyrics.enabled && Lyrics.visibleToggle && Lyrics.hasLyrics && Lyrics.placeOn(screenName) === "bar"
+    // Desktop 10: Windows 10's taskbar with the angelOS widgets chosen for it (BarLayout.desktop10)
+    readonly property var layout: Theme.desktop10 ? BarLayout.desktop10 : BarLayout.effective
+    readonly property bool lyricsShown: BarLayout.has("lyrics") && Config.lyrics.enabled && Lyrics.visibleToggle && Lyrics.hasLyrics && Lyrics.placeOn(screenName) === "bar"
     readonly property int gap: Theme.desktop10 ? 0 : Theme.u * 4
     readonly property int edgeInset: Theme.desktop10 ? 0 : pixelBar ? Theme.gap : Theme.u * 2
 

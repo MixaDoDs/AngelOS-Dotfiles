@@ -18,6 +18,8 @@ Row {
     spacing: Theme.u * 2
 
     PxButton {
+        // centred in a taller cell (Desktop 10's taskbar)
+        anchors.verticalCenter: parent.verticalCenter
         compact: true
         flat: true
         barInk: root.barInk
@@ -26,6 +28,8 @@ Row {
         onClicked: root.player.previous()
     }
     PxButton {
+        // centred in a taller cell (Desktop 10's taskbar)
+        anchors.verticalCenter: parent.verticalCenter
         compact: true
         flat: true
         barInk: root.barInk
@@ -34,6 +38,8 @@ Row {
         onClicked: root.player.togglePlaying()
     }
     PxButton {
+        // centred in a taller cell (Desktop 10's taskbar)
+        anchors.verticalCenter: parent.verticalCenter
         compact: true
         flat: true
         barInk: root.barInk

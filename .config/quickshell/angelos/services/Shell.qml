@@ -329,8 +329,7 @@ Singleton {
         if (!s || !ws || ws.active_window_id === null || ws.active_window_id === undefined)
             return false;
         const w = Niri.windows.find(x => x.id === ws.active_window_id);
-        const l = Niri.layoutOf(w);
-        const size = l ? l.window_size : null;
+        const size = Niri.windowSizeOf(w);
         return !!size && size[0] >= s.width && size[1] >= s.height;
     }
     // nobody looks at this screen: locked, the first-run wizard over it, the idle screen over
@@ -360,61 +359,68 @@ Singleton {
     // angelOS's own windows are not counted: better to keep the wallpaper running than to stop a seen one.
     readonly property var _coveredMap: {
         const res = {};
-        const wins = Niri.withLayouts(Niri.windows);
         for (const s of screens) {
             const ws = Niri.activeWorkspace(s.name);
-            if (!ws || !s.width || !s.height)
-                continue;
-            const rects = [];
-            for (const w of wins) {
-                if (w.workspace_id !== ws.id)
-                    continue;
-                const l = w.layout;
-                const sz = l ? l.window_size : null;
-                if (!sz || !(sz[0] > 0) || !(sz[1] > 0))
-                    continue;
-                if (/^(kitty|foot|alacritty|org\.wezfurlong\.wezterm|com\.mitchellh\.ghostty|konsole|org\.kde\.konsole|quickshell|angelos)/i.test(String(w.app_id || "")))
-                    continue;
-                // the position on the screen is known for tiles in view; a window without one only counts alone
-                const pos = l.tile_pos_in_workspace_view;
-                const x = pos ? pos[0] : 0, y = pos ? pos[1] : 0;
-                const x1 = Math.max(0, x), y1 = Math.max(0, y);
-                const x2 = Math.min(s.width, x + sz[0]), y2 = Math.min(s.height, y + sz[1]);
-                if (x2 > x1 && y2 > y1)
-                    rects.push({
-                        "x1": x1, "y1": y1, "x2": x2, "y2": y2, "alone": !pos
-                    });
-            }
-            const total = s.width * s.height;
-            let area = 0;
-            // no position: only a single such window covering the screen by size counts
-            const lone = rects.filter(r => r.alone && (r.x2 - r.x1) * (r.y2 - r.y1) >= 0.95 * total);
-            if (lone.length)
-                area = total;
-            else {
-                const rs = rects.filter(r => !r.alone);
-                const xset = new Set();
-                for (const r of rs) {
-                    xset.add(r.x1);
-                    xset.add(r.x2);
-                }
-                const xs = [...xset].sort((a, b) => a - b);
-                for (let i = 0; i + 1 < xs.length; i++) {
-                    // union of the y-intervals of the rectangles spanning the strip xs[i]..xs[i+1]
-                    const iv = rs.filter(r => r.x1 <= xs[i] && r.x2 >= xs[i + 1]).map(r => [r.y1, r.y2]).sort((a, b) => a[0] - b[0]);
-                    let len = 0, end = -1;
-                    for (const [a, b] of iv) {
-                        const from = Math.max(a, end);
-                        if (b > from)
-                            len += b - from;
-                        end = Math.max(end, b);
-                    }
-                    area += len * (xs[i + 1] - xs[i]);
-                }
-            }
-            res[s.name] = area >= 0.95 * total;
+            if (ws && s.width && s.height)
+                res[s.name] = _covers(s, ws.id);
         }
         return res;
+    }
+    function _covers(s, desk) {
+        const target = 0.95 * (s.width * s.height);
+        const rects = [];
+        const edges = new Set();
+        let sum = 0;
+        for (const w of Niri.windows) {
+            if (w.workspace_id !== desk)
+                continue;
+            const l = Niri.layoutOf(w);
+            const sz = l?.window_size;
+            if (!(sz?.[0] > 0) || !(sz[1] > 0))
+                continue;
+            if (/^(kitty|foot|alacritty|org\.wezfurlong\.wezterm|com\.mitchellh\.ghostty|konsole|org\.kde\.konsole|quickshell|angelos)/i.test(String(w.app_id || "")))
+                continue;
+            const pos = l.tile_pos_in_workspace_view;
+            const x = pos ? pos[0] : 0, y = pos ? pos[1] : 0;
+            const x1 = Math.max(0, x), y1 = Math.max(0, y);
+            const x2 = Math.min(s.width, x + sz[0]), y2 = Math.min(s.height, y + sz[1]);
+            if (x2 <= x1 || y2 <= y1)
+                continue;
+            const area = (x2 - x1) * (y2 - y1);
+            if (area >= target)
+                return true;
+            if (!pos) // without a position only the window alone counts
+                continue;
+            sum += area;
+            rects.push({ x1, y1, x2, y2 });
+            edges.add(x1);
+            edges.add(x2);
+        }
+        if (sum < target)
+            return false;
+
+        // Every vertical strip uses the same y order, even while a window moves.
+        rects.sort((a, b) => a.y1 - b.y1);
+        const xs = [...edges].sort((a, b) => a - b);
+        let area = 0;
+        for (let i = 1; i < xs.length; i++) {
+            const left = xs[i - 1], right = xs[i];
+            let len = 0, end = 0;
+            for (const r of rects) {
+                if (r.x1 > left || r.x2 < right || r.y2 <= end)
+                    continue;
+                len += r.y2 - Math.max(r.y1, end);
+                end = r.y2;
+                if (end === s.height)
+                    break;
+            }
+            area += len * (right - left);
+            if (area >= target)
+                return true;
+            if (area + (s.width - right) * s.height < target)
+                return false;
+        }
+        return false;
     }
     function coveredScreen(name) {
         return _coveredMap[name] === true;

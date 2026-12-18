@@ -476,6 +476,7 @@
             "wallpaper/editor",
             "wallpaper/images",
             "wallpaper/destination",
+            "wallpaper/video",
             "wallpaper/live"
           ],
           "more": [
@@ -1449,7 +1450,8 @@
         "hintRu": "Картинка с диска, подгонка, фон монитора и рабочего стола",
         "hintEn": "Picture from disk, fit, monitor and workspace background",
         "blocks": [
-          "wallpaper/background"
+          "wallpaper/background",
+          "wallpaper/video"
         ],
         "more": [],
         "preview": null
@@ -1490,7 +1492,8 @@
           "bar/d10-taskbar",
           "bar/contents",
           "bar/d10-tray",
-          "bar/d10-system"
+          "bar/d10-system",
+          "bar/d10-extras"
         ],
         "more": []
       },
@@ -2096,6 +2099,7 @@
             ],
             "more": [
               "wallpaper/destination",
+              "wallpaper/video",
               "wallpaper/variants",
               "wallpaper/transition"
             ]

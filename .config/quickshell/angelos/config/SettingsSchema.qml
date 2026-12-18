@@ -131,6 +131,9 @@ JsonAdapter {
         property int pixelDither: 60       // 0 … 100: how much of the smooth parts is dithered
         // half-alive wallpapers (services/LiveWalls): stars twinkle and fall in a night sky,
         // water ripples and mirrors them, the picture's lights twinkle
+        property bool video: true
+        property bool videoOnBattery: false
+        property int videoPosterSecond: 0
         property bool live: true
         property int liveStrength: 60      // 10 … 100
         property bool liveStars: true
@@ -575,6 +578,7 @@ JsonAdapter {
     // laptops: the battery and what runs on it (services/Power; Settings → System → Battery, Power)
     property JsonObject power: JsonObject {
         property bool showBattery: true     // bar: the battery as hearts (only where there is a battery)
+        property bool barPercentOnly: false
         property bool barPercent: false     // …and the percentage next to them
         property bool alerts: true          // a notification at lowAt, veryLowAt and criticalAt (once per discharge)
         property int lowAt: 20
@@ -766,6 +770,7 @@ JsonAdapter {
         property int mouseRate: 0           // motion reports a second in games: 0 = the mouse as it is | 1000 | 2000 | 4000
         property string mouseDevice: ""     // a part of the mouse's /dev/input/by-id name ("" = the first USB mouse)
         property bool tuneNotes: true       // a new Steam game gets its note: Proton and launch options (services/GameTune)
+        property string reduceEffects: "games" // games | fullscreen (also videos etc.) | never
         property int backgroundFps: 30      // angel-niri: while a game runs, the other screens redraw at most this often (0 = as they are; niri-game-mode)
         property bool tearing: true         // angel-niri: a fullscreen game's frames shown at once, not at the next vblank (niri-game-mode → set-tearing)
         property bool pointerLock: true     // angel-niri: the pointer stays on a focused fullscreen game's screen, Mod lets it out (niri-game-mode → set-pointer-lock)
@@ -973,6 +978,7 @@ JsonAdapter {
         property bool taskView: true        // the «Task View» button
         property bool smallButtons: false   // «Use small taskbar buttons»
         // Notification area: «Select which icons appear on the taskbar» and «Turn system icons on or off»
+        property var taskbarExtras: []      // Taskbar → «From angelOS»: angelOS's bar widgets on this taskbar (BarLayout.desktop10ExtraIds)
         property bool trayShowAll: false    // «Always show all icons in the notification area»
         property var trayShown: []          // the tray apps (their id) standing on the taskbar; the rest are under «^»
         property var trayHidden: []         // the ones taken off the taskbar by hand (the messengers and the game launchers stand there unless taken off)

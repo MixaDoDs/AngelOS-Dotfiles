@@ -1,5 +1,5 @@
 /* angelOS Desktop 10 window buttons — GTK 4 / libadwaita, generated
-   (templates/gtk4-decor-desktop10.css). Windows' caption buttons on the trailing side: 46 × 32
+   (templates/gtk4-decor-desktop10.css). Windows' caption buttons on the selected side: 46 × 32
    cells flush with the bar, the glyphs Windows draws (angelos-assets/win-*.svg, in the title's
    colour, dimmed in an inactive window), a grey wash under the pointer, Windows' red under ×.
    Every state is spelt out — libadwaita gives the glyph a light circle (15 % on hover, 30 %
@@ -37,7 +37,7 @@ windowcontrols > button.image-button.maximize:focus-visible {
     background-color: transparent;
     background-repeat: no-repeat;
     background-position: center;
-    background-size: 10px 10px;
+    background-size: {{d10GlyphSize}}px {{d10GlyphSize}}px;
 }
 windowcontrols > button.close > image,
 windowcontrols > button.minimize > image,
@@ -66,20 +66,36 @@ windowcontrols:backdrop > button.minimize {
 }
 windowcontrols > button.image-button.minimize:hover,
 windowcontrols > button.image-button.maximize:hover {
-    background-color: alpha({{d10TitleText}}, 0.1);
+    background-color: alpha({{d10TitleText}}, {{d10Hover}});
 }
 windowcontrols > button.image-button.minimize:active,
 windowcontrols > button.image-button.maximize:active {
     background-color: alpha({{d10TitleText}}, 0.2);
 }
 windowcontrols > button.image-button.close:hover {
-    background-color: #c42b1c;
+    background-color: {{d10Close}};
     background-image: url("angelos-assets/win-close-hover.svg");
 }
 windowcontrols > button.image-button.close:active {
     background-color: #c84031;
     background-image: url("angelos-assets/win-close-hover.svg");
 }
-headerbar {
+headerbar,
+.titlebar {
+    background-color: {{d10Title}};
+    background-image: none;
+    color: {{d10TitleText}};
     min-height: 32px;
+}
+headerbar > windowhandle > box {
+    padding-{{d10ButtonEdge}}: 0;
+}
+headerbar.default-decoration > windowhandle > box {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+headerbar:backdrop,
+.titlebar:backdrop {
+    background-color: {{d10TitleInactive}};
+    color: {{d10TitleTextInactive}};
 }

@@ -229,7 +229,7 @@ CatPage {
         icon: "sparkle"
         CatToggle {
             label: I18n.t("Живой курсор", "Motion cursor")
-            hint: !CursorShake.ownMotion ? I18n.t("нужна сборка angel-niri с cursor_fx", "needs angel-niri with cursor_fx") : Motion.still ? I18n.t("сейчас выключен: в «Движении» стоит «без анимаций»", "off for now: Motion is set to no animation") : I18n.t("курсор наклоняется в движении, пружинит при клике с кольцом и отбрасывает пиксельную тень — с любой темой курсора", "the pointer leans as it moves, springs on a click with a ring and casts a pixel shadow — with any cursor theme")
+            hint: !CursorShake.ownMotion ? I18n.t("нужна сборка angel-niri с cursor_fx", "needs angel-niri with cursor_fx") : Motion.still ? I18n.t("Анимации приостановлены. Выбранный размер сохраняется.", "Animations are paused. The selected size is preserved.") : I18n.t("курсор наклоняется в движении, пружинит при клике с кольцом и отбрасывает пиксельную тень — с любой темой курсора", "the pointer leans as it moves, springs on a click with a ring and casts a pixel shadow — with any cursor theme")
             enabled: CursorShake.ownMotion
             checked: Config.cursor.motion && CursorShake.ownMotion
             onToggled: c => Config.cursor.motion = c

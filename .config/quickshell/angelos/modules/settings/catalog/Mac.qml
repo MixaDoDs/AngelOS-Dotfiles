@@ -302,7 +302,7 @@ CatPage {
         }
         CatToggle {
             label: I18n.t("Уменьшить прозрачность", "Reduce transparency")
-            hint: GoldenGate.gameMode ? I18n.t("сейчас стекло и так плотное: идёт полноэкранное окно (niri-game-mode)", "the glass is solid right now anyway: a fullscreen window is up (niri-game-mode)") : I18n.t("как в Универсальном доступе macOS: плотное стекло без размытия и бликов по краю — читается легче и меньше работы видеокарте. Само включается, пока идёт полноэкранная игра", "as in macOS's Accessibility: solid glass, no blur and no edge light — easier to read and less work for the GPU. Turns on by itself while a fullscreen game runs")
+            hint: GoldenGate.gameMode ? I18n.t("Сейчас размытие отключено автоматически.", "Blur is currently disabled automatically.") : I18n.t("как в Универсальном доступе macOS: плотное стекло без размытия и бликов по краю — читается легче и меньше работы видеокарте. Автоматическое отключение эффектов настраивается в разделе игр.", "as in macOS's Accessibility: solid glass, no blur and no edge light — easier to read and less work for the GPU. Automatic effect reduction is in the game settings.")
             checked: Config.mac.reduceTransparency
             onToggled: v => Config.mac.reduceTransparency = v
         }

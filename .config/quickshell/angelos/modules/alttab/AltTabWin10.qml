@@ -26,7 +26,15 @@ Item {
     readonly property int pad: 8                // inside a card, around its picture
     readonly property int gap: 6                // between cards
     readonly property int titleH: 30
-    readonly property int thumbH: Math.round(Math.max(110, Math.min(190, screenH * 0.16)))
+    // Keep the entire selection on screen, including on portrait displays.
+    readonly property int thumbH: {
+        const normal = Math.round(Math.max(110, Math.min(190, screenH * 0.16)));
+        for (let h = normal; h > 60; h -= 12) {
+            if (pack(h).length * (titleH + h + pad * 2 + gap) + 32 <= screenH * 0.94)
+                return h;
+        }
+        return 60;
+    }
     readonly property int maxRowW: Math.round(screenW * 0.86)
 
     function hiddenFromStream(w) {
@@ -41,21 +49,21 @@ Item {
         const fresh = Niri.nativeMinimize ? "file://" + dir + "/" + w.id + ".png?" + tick : "";
         return minimized ? (Minimize.shots[w.id] || fresh) : fresh;
     }
-    function thumbW(w) {
+    function thumbW(w, h) {
         const l = Niri.layoutOf(w);
         const s = l ? l.window_size : null;
         const ratio = s && s[0] > 0 && s[1] > 0 ? s[0] / s[1] : 16 / 9;
-        return Math.round(thumbH * Math.max(0.6, Math.min(2.4, ratio)));
+        return Math.round(h * Math.max(0.6, Math.min(2.4, ratio)));
     }
-    function cardW(w) {
-        return Math.max(thumbW(w), 150) + pad * 2;
+    function cardW(w, h = thumbH) {
+        return Math.max(thumbW(w, h), 150) + pad * 2;
     }
     // the cards in rows no wider than most of the screen
-    readonly property var rows: {
+    function pack(h) {
         const out = [];
         let row = [], width = 0;
         AltTab.items.forEach((w, i) => {
-            const cw = cardW(w);
+            const cw = cardW(w, h);
             if (row.length && width + gap + cw > maxRowW) {
                 out.push(row);
                 row = [];
@@ -67,6 +75,16 @@ Item {
         if (row.length)
             out.push(row);
         return out;
+    }
+
+    readonly property var allRows: pack(thumbH)
+    readonly property var rows: {
+        const count = Math.max(1, Math.floor((screenH * 0.94 - 32) / (titleH + thumbH + pad * 2 + gap)));
+        if (allRows.length <= count)
+            return allRows;
+        const row = allRows.findIndex(r => r.includes(AltTab.index));
+        const first = Math.max(0, Math.floor(row / count) * count);
+        return allRows.slice(first, first + count);
     }
 
     // fresh pictures once per opening (Mission Control does the same)
@@ -226,16 +244,23 @@ Item {
                                 id: shot
                                 anchors.fill: parent
                                 fillMode: Image.PreserveAspectFit
-                                asynchronous: false
+                                asynchronous: true
+                                // Keep the previous frame during refresh, and the icon across retries.
+                                retainWhileLoading: true
+                                property bool failed: false
+                                onStatusChanged: {
+                                    if (status !== Image.Loading)
+                                        failed = status === Image.Error;
+                                }
                                 cache: false
                                 smooth: true
                                 mipmap: true
                                 // a private one waits for its cover in the stream (AltTabHost)
-                                opacity: card.cover && !AltTab.castReady ? 0 : card.minimized ? 0.6 : 1
+                                opacity: card.cover && (!AltTab.castReady || root.rows.length < root.allRows.length) ? 0 : card.minimized ? 0.6 : 1
                                 source: root.shotOf(card.win, card.minimized)
                             }
                             Rectangle {
-                                visible: shot.status !== Image.Ready
+                                visible: shot.status === Image.Null || shot.failed
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width, Math.round(root.thumbH * 16 / 9))
                                 height: parent.height

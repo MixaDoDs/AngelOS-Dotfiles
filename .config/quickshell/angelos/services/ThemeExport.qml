@@ -122,7 +122,8 @@ Singleton {
         const h = c => Theme.hex(c);
         const accented = Config.desktop10Appearance.accentBorders;
         const title = accented ? h(Theme.accent) : d ? "#202020" : "#ffffff";
-        const titleText = accented ? h(Theme.inkOn(Theme.accent)) : d ? "#ffffff" : "#000000";
+        // Same black/white contrast crossover as angel-niri's stacking_title::ink.
+        const titleText = Theme.luminance(Qt.color(title)) >= Math.sqrt(0.05 * 1.05) - 0.05 ? "#000000" : "#ffffff";
         return {
             "skin": "desktop10",
             "d10Accent": h(Theme.accent),
@@ -148,6 +149,7 @@ Singleton {
             "decorHeader": title,
             "decorText": titleText,
             "decorButtons": "minimize,maximize,close",
+            "d10ButtonLook": WindowConfig.desktop10ButtonLook,
             "d10ButtonsSide": Config.desktop10Appearance.buttonsSide === "left" ? "left" : "right",
             // the windows' corners (templates/niri-desktop10.kdl): square as Windows 10, or rounded
             "d10Radius": String(Math.max(0, Math.min(12, Config.desktop10Appearance.corners | 0))),
