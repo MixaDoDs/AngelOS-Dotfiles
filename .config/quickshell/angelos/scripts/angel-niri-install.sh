@@ -34,12 +34,46 @@ fail() { echo "FAIL $*"; exit 1; }
 
 pin() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$PIN" "$1"; }
 
+# The pinned release links to libdisplay-info 0.3. Arch's 0.4 update ships a
+# different SONAME. Extract the old library from a pinned Arch Linux Archive
+# package so only this build needs the older ABI.
+install_display_info_compat() (
+  local bin="$1" dir="${1%/*}" tmp actual
+  local url="https://archive.archlinux.org/packages/l/libdisplay-info/libdisplay-info-0.3.0-1-x86_64.pkg.tar.zst"
+  local sha256="07ab1479ec5e70aea174e2d0e340bd9364b507ed74f2df3bfd51b3c6f40e5787"
+  [[ "$(uname -m)" == x86_64 ]] || return 1
+  tmp="$(mktemp -d "$dir/.display-info.XXXXXX")" || return 1
+  trap 'rm -rf -- "$tmp"' EXIT
+
+  step "$(_ 'downloading libdisplay-info.so.3 for angel-niri' 'скачиваю libdisplay-info.so.3 для angel-niri')"
+  curl --fail --location --retry 3 --silent --show-error --output "$tmp/package.tar.zst" "$url" || return 1
+  actual="$(sha256sum "$tmp/package.tar.zst")" || return 1
+  [[ "${actual%% *}" == "$sha256" ]] || return 1
+
+  mkdir -- "$tmp/compat" || return 1
+  tar --zstd -xOf "$tmp/package.tar.zst" usr/lib/libdisplay-info.so.0.3.0 >"$tmp/compat/libdisplay-info.so.3" || return 1
+  LD_LIBRARY_PATH="$tmp/compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$bin" --version >/dev/null 2>&1 || return 1
+  ln -- "$bin" "$tmp/compat/niri" || return 1
+  cat >"$tmp/launcher" <<'EOF' || return 1
+#!/bin/sh
+launcher="$(readlink -f -- "$0")" || exit 1
+compat="${launcher%/*}/display-info-0.3"
+export LD_LIBRARY_PATH="$compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$compat/niri" "$@"
+EOF
+  chmod 0755 "$tmp/launcher" && mv -T -- "$tmp/compat" "$dir/display-info-0.3" &&
+    mv -T -- "$tmp/launcher" "$bin"
+)
+
 # does it run here (its libraries: 1) and take this user's niri config (2); WHY says what it refused
 WHY=""
 works() {
   WHY=""
-  "$1" --version >/dev/null 2>&1 || return 1
   local conf="${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl" out
+  if ! out="$(LC_ALL=C "$1" --version 2>&1)"; then
+    [[ "$out" == *"libdisplay-info.so.3: cannot open shared object file"* ]] || return 1
+    install_display_info_compat "$1" && "$1" --version >/dev/null 2>&1 || return 1
+  fi
   [[ -f "$conf" ]] || return 0
   out="$("$1" validate -c "$conf" 2>&1)" && return 0
   # the innermost "×" line names the cause (unexpected node `…`), the first only "error loading config"
