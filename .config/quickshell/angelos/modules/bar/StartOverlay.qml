@@ -32,7 +32,7 @@ Variants {
         readonly property bool hellish: !Theme.desktop10 && Angel.demon && Config.y2k.hellStart === "hell"
         readonly property bool hellSkin: !Theme.desktop10 && Angel.demon && Config.y2k.hellStart === "skin"
         // the Golden Gate skin: its own Spotlight (modules/mac/MacSpotlight)
-        readonly property string style: hellish ? "hell" : Serp.on ? "serp" : GoldenGate.on ? "mac" : StartPrefs.current  // serp-skin
+        readonly property string style: hellish ? "hell" : Serp.on ? "serp" : GoldenGate.on ? "mac" : StartPrefs.current === "launcher" ? "spotlight" : StartPrefs.current  // serp-skin; launcher normally opens modules/launcher/Launcher instead
         readonly property bool full: style === "fullscreen" || style === "xmb"
         readonly property bool spot: style === "spotlight" || style === "mac" || style === "serp"  // serp-skin
         property bool shown: false

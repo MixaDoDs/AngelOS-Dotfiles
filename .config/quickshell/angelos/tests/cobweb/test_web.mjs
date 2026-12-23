@@ -184,7 +184,12 @@ assert.ok(f1.pts[1].y > fy0, "a loose half falls");
 
 // niri's layout: the config read, the focused column centred, floating windows where niri says
 const cfg = L.parseLayout('layout {\n    gaps 10 // the gaps\n    center-focused-column "always"\n    struts {\n        left 4\n    }\n}');
-assert.deepEqual(cfg, { gaps: 10, center: "always", struts: { left: 4, right: 0, top: 0, bottom: 0 } });
+assert.deepEqual(cfg, { gaps: 10, center: "always", single: false, struts: { left: 4, right: 0, top: 0, bottom: 0 } });
+const single = L.parseLayout('layout {\n    gaps 10\n    center-focused-column "never"\n    always-center-single-column true\n}');
+assert.equal(single.center, "never");
+assert.equal(single.single, true);
+const off = L.parseLayout('layout {\n    always-center-single-column false\n}');
+assert.equal(off.single, false);
 const win = (id, col, w, h, focus, extra) => Object.assign({
     id, workspace_id: 1, is_floating: false, focus_timestamp: { secs: focus, nanos: 0 },
     layout: { pos_in_scrolling_layout: [col, 1], tile_size: [w, h], window_size: [w, h], window_offset_in_tile: [0, 0] }
@@ -199,6 +204,8 @@ const by = Object.fromEntries(rs.map(r => [r.id, r]));
 assert.equal(by[2].x, Math.round(4 + (1916 - 600) / 2), "the focused column is centred in the working area");
 assert.equal(by[1].x, by[2].x - 10 - 400, "its neighbour beside it, a gap apart");
 assert.equal(by[2].y, 10, "tiles start a gap below the top");
+const singleWin = L.rects([win(1, 1, 600, 1000, 1)], { id: 1, active_window_id: 1 }, 1920, 1080, zone, single);
+assert.equal(singleWin[0].x, Math.round((1920 - 600) / 2), "a single column is centred with always-center-single-column");
 assert.deepEqual([by[3].x, by[3].y, by[3].floating], [50, 60, true]);
 assert.equal(rs[rs.length - 1].id, 3, "floating windows on top");
 assert.deepEqual(L.zoneEdges({ a: { screen: "DP-1", edge: "bottom", px: 40 }, b: { screen: "HDMI", edge: "top", px: 30 } }, "DP-1"), zone);

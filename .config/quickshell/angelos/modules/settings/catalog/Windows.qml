@@ -718,12 +718,16 @@ CatPage {
         enabled: !WindowConfig.busy
         CatChoice {
             label: I18n.t("Центрировать активную колонку", "Center the focused column")
-            hint: I18n.t("Ставить окно в фокусе посередине экрана.", "Put the focused window in the middle of the screen.")
+            hint: I18n.t("Ставить окно в фокусе посередине экрана. «Одно окно» центрирует, только когда колонка на рабочем столе одна; с несколькими окнами они остаются на месте.", "Put the focused window in the middle of the screen. «Single window» centers only when the workspace has one column; with several windows they stay in place.")
             combo: true
             model: [
                 {
                     label: I18n.t("Никогда", "Never"),
                     value: "never"
+                },
+                {
+                    label: I18n.t("Одно окно", "Single window"),
+                    value: "single"
                 },
                 {
                     label: I18n.t("Всегда", "Always"),

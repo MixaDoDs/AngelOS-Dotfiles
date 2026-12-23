@@ -3,3 +3,6 @@
 
     spawn-at-startup "angelos" "start"
     spawn-sh-at-startup "systemctl --user start voxtype-indicator.service"
+    // Quickshell owns org.freedesktop.Notifications (services/Notifs.qml); stop mako from
+    // taking the name by D-Bus activation when it happens to be installed.
+    spawn-sh-at-startup "command -v mako >/dev/null 2>&1 && systemctl --user mask --now mako.service >/dev/null 2>&1 || true"

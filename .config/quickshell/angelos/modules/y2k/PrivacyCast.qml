@@ -17,9 +17,10 @@ import qs.widgets
 // streams, kept out of the taskbar (Niri.plateWindowId).
 //
 // Where a window is on the screen: floating ones niri says; a tiled one only by its column, so
-// the strip is worked out like niri lays it (center-focused-column "always": the active column
-// in the middle, the others beside it with the gaps). With another centring and columns wider
-// than the screen the place is not known: no plate there, the black stays.
+// the strip is worked out like niri lays it (center-focused-column "always", or
+// always-center-single-column with one column: the active column in the middle, the others
+// beside it with the gaps). With another centring and columns wider than the screen the place
+// is not known: no plate there, the black stays.
 Scope {
     id: root
 
@@ -32,6 +33,7 @@ Scope {
     // niri's layout settings (cfg/layout.kdl): the gaps and how the focused column is centred
     property int gaps: 16
     property string centering: "never"
+    property bool singleCenter: false
     FileView {
         path: Config.home + "/.config/niri/cfg/layout.kdl"
         printErrors: false
@@ -43,6 +45,8 @@ Scope {
             root.gaps = g ? parseInt(g[1]) : 16;
             const c = t.match(/^\s*center-focused-column\s+"(\w[\w-]*)"/m);
             root.centering = c ? c[1] : "never";
+            const s = t.match(/^\s*always-center-single-column(?:\s+(true|false))?\s*$/m);
+            root.singleCenter = !!s && s[1] !== "false";
         }
     }
 
@@ -76,7 +80,7 @@ Scope {
         const x = {};
         const active = Niri.windows.find(w => w.id === ws.active_window_id && !w.is_floating && w.layout && w.layout.pos_in_scrolling_layout);
         const total = keys.reduce((s, c) => s + width[c] + g, g);
-        if (keys.length && centering === "always" && active) {
+        if (keys.length && (centering === "always" || (singleCenter && keys.length === 1)) && active) {
             const a = active.layout.pos_in_scrolling_layout[0];
             x[a] = (W - width[a]) / 2;
             for (let i = keys.indexOf(a) - 1; i >= 0; i--)

@@ -23,7 +23,7 @@ Item {
     // colours and the Hell wordmark, still
     readonly property bool hellish: !Theme.desktop10 && Angel.demon && !!Config.y2k.hellStart
     readonly property bool capsule: !Theme.desktop10 && Config.bar.startButtonStyle === "capsule"
-    readonly property bool open: Shell.startScreen !== "" && Shell.startScreen === screenName
+    readonly property bool open: (Shell.startScreen !== "" && Shell.startScreen === screenName) || (Shell.launcherStart && Shell.launcherOpen && !!Shell.focusedScreen && Shell.focusedScreen.name === screenName)
 
     implicitWidth: capsule ? cap.implicitWidth : btn.implicitWidth
     implicitHeight: btn.implicitHeight
