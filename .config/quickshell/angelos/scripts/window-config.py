@@ -4,7 +4,8 @@
   window-config.py                 -> JSON with the current values
   window-config.py '<json>'        -> apply changes, keys:
       gaps: int 0..64
-      center: never | always | on-overflow
+      center: never | always | on-overflow | single (center only when one
+              column is on the workspace; several stay as with "never")
       defaultWidth: "proportion 0.5" | "fixed 1200"
       presets: ["proportion 0.33333", "fixed 900", ...]
       apps: {"kitty": "proportion 0.5", "helium": null (= remove rule)}
@@ -285,6 +286,28 @@ def read_frame(text):
     return "focus"
 
 
+def read_flag(text, node):
+    """a niri layout flag: `node`, `node true` or `node false`"""
+    m = re.search(r"^[ \t]*" + re.escape(node) + r"(?:\s+(true|false))?[ \t]*(?://.*)?$", text, re.M)
+    return bool(m) and m.group(1) != "false"
+
+
+def set_flag(text, node, on):
+    """set a niri layout flag to true/false, adding it after center-focused-column"""
+    val = "true" if on else "false"
+    pat = re.compile(r"^([ \t]*)" + re.escape(node) + r"(?:\s+(?:true|false))?([ \t]*(?://[^\n]*)?)$", re.M)
+    if pat.search(text):
+        return pat.sub(lambda m: m.group(1) + node + " " + val + m.group(2), text, count=1)
+    line = node + " " + val
+    m = re.search(r"^([ \t]*)center-focused-column\s+[^\n]*$", text, re.M)
+    if m:
+        return text[:m.end()] + "\n" + m.group(1) + line + text[m.end():]
+    new, n = re.subn(r"(\blayout\s*\{)", lambda m: m[1] + "\n        " + line, text, count=1)
+    if not n:
+        raise ValueError("layout block not found")
+    return new
+
+
 def current():
     text = layout_path.read_text()
     presets = []
@@ -292,9 +315,12 @@ def current():
     if b:
         presets = [re.sub(r"\s+", " ", x.strip()) for x in re.findall(r"(proportion\s+[\d.]+|fixed\s+\d+)", text[b[0]:b[1]])]
     d = block(text, "default-column-width")
+    center = value(text, "center-focused-column", "never")
+    if center == "never" and read_flag(text, "always-center-single-column"):
+        center = "single"
     return {
         "gaps": float(value(text, "gaps", "16")),
-        "center": value(text, "center-focused-column", "never"),
+        "center": center,
         "defaultWidth": width_of(text[d[0]:d[1]]) if d else "",
         "presets": presets,
         "frame": read_frame(text),
@@ -371,9 +397,11 @@ def apply(changes):
         new_layout = set_scalar(new_layout, "gaps", str(g))
     if "center" in changes:
         c = changes["center"]
-        if c not in ("never", "always", "on-overflow"):
+        if c not in ("never", "always", "on-overflow", "single"):
             raise ValueError("invalid centering")
-        new_layout = set_scalar(new_layout, "center-focused-column", json.dumps(c))
+        single = c == "single"
+        new_layout = set_scalar(new_layout, "center-focused-column", json.dumps("never" if single else c))
+        new_layout = set_flag(new_layout, "always-center-single-column", single)
     if "defaultWidth" in changes:
         new_layout = set_block(new_layout, "default-column-width", [check_width(changes["defaultWidth"])])
     if "presets" in changes:

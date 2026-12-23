@@ -50,6 +50,10 @@ Singleton {
     onSettingsPageChanged: settingsSub = ""
     property bool launcherOpen: false
     property string launcherPrefill: ""
+    // Settings → Bar → Start → «Вид меню» → «Лаунчер»: the Start button, Meta tap and
+    // `angelos start` open the app launcher instead of the Start menu. Win10/Desktop10
+    // skins keep their tiles, and the Golden Gate/Serpantinum skins their own Spotlight/Start.
+    readonly property bool launcherStart: !Theme.win10 && !Theme.desktop10 && !Skin.mac && Config.bar.startStyle === "launcher"
     property bool sessionOpen: false
     property bool projectOpen: false         // the screens menu, Mod+P / the display key (modules/laptop/ProjectMenu)
     onProjectOpenChanged: if (projectOpen)
@@ -182,9 +186,14 @@ Singleton {
         if (!screen || locked || setupLocked)
             return;
         sessionConfirm = "";
-        launcherOpen = false;
         searchScreen = "";
         actionCenterScreen = "";
+        if (launcherStart) {
+            startScreen = "";
+            launcherOpen = true;
+            return;
+        }
+        launcherOpen = false;
         startScreen = screen;
     }
     // Desktop 10's search, a flyout of its own as Windows 10's (modules/bar/Desktop10Search):
@@ -287,6 +296,13 @@ Singleton {
         openStart(screen);
     }
     function toggleStart(screen) {
+        if (launcherStart) {
+            if (launcherOpen)
+                launcherOpen = false;
+            else
+                openStart(screen);
+            return;
+        }
         // (the screen Start opens on: a Meta tap on a screen without a taskbar opens it on the main
         // one, and the next tap there must close it, not open it again)
         screen = barScreen(screen || StartPrefs.screenFor() || (focusedScreen ? focusedScreen.name : ""));

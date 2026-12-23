@@ -10,8 +10,8 @@ import qs.modules.settings.kit
 
 CatPage {
     id: page
-    // the Start looks that fill the screen (no position, no size)
-    readonly property bool startFull: ["fullscreen", "xmb"].includes(StartPrefs.current)
+    // the Start looks that fill the screen (no position, no size); the launcher too
+    readonly property bool startFull: ["fullscreen", "xmb", "launcher"].includes(StartPrefs.current)
     heading: I18n.t("Панель и «Пуск»", "Bar and Start")
     subtitle: I18n.t("Таскбар как в Win98 — снизу, сверху или сбоку. Всё остальное — по ссылкам ниже.", "A Win98 taskbar — at the bottom, on top or on a side. Everything else is behind the links below.")
     CatGroup {
@@ -705,6 +705,11 @@ CatPage {
                     "label": "Spotlight",
                     "value": "spotlight",
                     "hint": I18n.t("только строка поиска посередине: приложения, настройки, папки, действия, калькулятор", "Just a search pill in the middle: apps, settings, folders, actions, the calculator")
+                },
+                {
+                    "label": I18n.t("Лаунчер", "Launcher"),
+                    "value": "launcher",
+                    "hint": I18n.t("сразу большое поле поиска и список программ — тот же лаунчер, что по Mod+Space", "Opens the big search field and app list straight away — the same launcher as Mod+Space")
                 }
             ]
             // the rare looks behind «More…» unless one of them is on

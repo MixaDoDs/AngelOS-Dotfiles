@@ -54,7 +54,7 @@ JsonAdapter {
         property string clockFormat: "auto" // auto (12 h in English, 24 h in Russian) | 24 | 12
         property string startLabel: "angelOS"
         property string startButtonStyle: "classic" // the bar's Start button: classic (bevelled, the logo) | capsule (an XP-like "start" pill in the accent)
-        property string startStyle: "classic" // classic (Win98 list) | win11 (centred, pinned grid) | tiles (Windows 10: all apps + live tiles) | fullscreen (iPhone-like app grid) | xmb (PSP) | spotlight (a search pill)
+        property string startStyle: "classic" // classic (Win98 list) | win11 (centred, pinned grid) | tiles (Windows 10: all apps + live tiles) | fullscreen (iPhone-like app grid) | xmb (PSP) | spotlight (a search pill) | launcher (the app launcher)
         property var startPinned: []        // desktop entry ids pinned in Start
         property var desktop10Tiles: ({})   // sizes and order of tiles in the Desktop 10 Start
         property var startTiles: ({})       // Win10's tiles Start: by a tile's key (app id, ~music, ~weather) "small" | "wide" | "off" (taken off); "~own": the pins are yours (no top-up)

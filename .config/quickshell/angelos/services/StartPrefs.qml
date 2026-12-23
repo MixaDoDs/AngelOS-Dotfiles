@@ -20,7 +20,7 @@ import qs.config
 Singleton {
     id: root
 
-    readonly property var styles: ["classic", "win11", "tiles", "fullscreen", "xmb", "spotlight"]
+    readonly property var styles: ["classic", "win11", "tiles", "fullscreen", "xmb", "spotlight", "launcher"]
     readonly property var popups: ["classic", "win11", "tiles", "spotlight"]   // by the button; the rest fill the screen
     readonly property var all: styles
 

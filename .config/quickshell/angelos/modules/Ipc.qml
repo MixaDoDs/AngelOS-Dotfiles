@@ -104,6 +104,16 @@ IpcHandler {
             launcherText(text);
             return;
         }
+        if (Shell.launcherStart) {
+            if (Shell.launcherOpen) {
+                Shell.launcherPrefill = "";
+                Shell.launcherText = text;
+            } else {
+                Shell.launcherPrefill = text;
+                Shell.launcherOpen = true;
+            }
+            return;
+        }
         Shell.startPrefill = text;
         Shell.openStart("");
     }
@@ -512,7 +522,7 @@ IpcHandler {
         Config.workspaces.heartAnim = style;
         return "ok";
     }
-    // classic | win11 | fullscreen | xmb | spotlight (the Win10 skin's Start is the tiles)
+    // classic | win11 | fullscreen | xmb | spotlight | launcher (the Win10 skin's Start is the tiles)
     function startStyle(style: string): string {
         const styles = StartPrefs.styles.filter(s => s !== "tiles");
         if (!styles.includes(style))
@@ -534,8 +544,13 @@ IpcHandler {
     function launcherWith(text: string): void {
         if (Shell.setupLocked)
             return;
-        Shell.launcherPrefill = text;
-        Shell.launcherOpen = true;
+        if (Shell.launcherOpen) {
+            Shell.launcherPrefill = "";
+            Shell.launcherText = text;
+        } else {
+            Shell.launcherPrefill = text;
+            Shell.launcherOpen = true;
+        }
     }
     function session(): void {
         if (Shell.setupLocked)

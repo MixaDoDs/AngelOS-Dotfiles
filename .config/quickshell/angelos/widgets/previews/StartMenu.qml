@@ -3,8 +3,8 @@ import qs.config
 import qs.services
 import qs.widgets
 
-// Start menu: style (classic | win11 | tiles | fullscreen | xmb | spotlight) or position
-// (auto | left | center | right, for the current style). The button is clicked,
+// Start menu: style (classic | win11 | tiles | fullscreen | xmb | spotlight | launcher) or
+// position (auto | left | center | right, for the current style). The button is clicked,
 // the menu opens where it will on the real screen.
 Scene {
     id: root
@@ -138,6 +138,77 @@ Scene {
                         width: spotPill.width * (index === 0 ? 0.8 : 0.55)
                         height: Theme.u * 3
                         color: index === 0 ? Theme.accent : Theme.mix(Theme.face, Theme.text, 0.35)
+                    }
+                }
+            }
+        }
+    }
+
+    // Launcher: the dimmed screen and the big search field with the app list
+    Rectangle {
+        visible: root.style === "launcher" && root.shown
+        anchors.fill: parent
+        color: Qt.alpha(Theme.shadow, 0.25 * root.open)
+    }
+    Rectangle {
+        id: launcherCard
+        visible: root.style === "launcher" && root.shown
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height * 0.12
+        width: root.width * 0.52
+        height: root.height * 0.62 * root.open
+        radius: Theme.u * 2
+        color: Theme.panel
+        border.width: Math.max(1, Theme.u / 2)
+        border.color: Theme.edge
+        clip: true
+        Rectangle {
+            x: Theme.u * 2
+            y: Theme.u * 2
+            width: parent.width - Theme.u * 4
+            height: Theme.u * 4
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: Theme.title1
+                }
+                GradientStop {
+                    position: 1
+                    color: Theme.title2
+                }
+            }
+        }
+        Rectangle {
+            x: Theme.u * 4
+            y: Theme.u * 9
+            width: parent.width - Theme.u * 8
+            height: Theme.u * 9
+            color: Theme.sunken
+            border.width: Math.max(1, Theme.u / 2)
+            border.color: Theme.accent
+        }
+        Column {
+            x: Theme.u * 4
+            y: Theme.u * 21
+            width: parent.width - Theme.u * 8
+            spacing: Theme.u * 2
+            Repeater {
+                model: 4
+                Row {
+                    required property int index
+                    width: launcherCard.width - Theme.u * 8
+                    spacing: Theme.u * 2
+                    Rectangle {
+                        width: Theme.u * 5
+                        height: width
+                        color: [Theme.accent, Theme.accent2, Theme.accent3, Theme.accent4][parent.index % 4]
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width * (0.45 + 0.12 * (parent.index % 3))
+                        height: Math.max(1, Theme.u)
+                        color: Theme.mix(Theme.face, Theme.text, 0.4)
                     }
                 }
             }

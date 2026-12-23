@@ -25,7 +25,8 @@ Column {
             "desktop10": I18n.t("Рабочий стол 10", "Desktop 10"),
             "fullscreen": I18n.t("Как iPhone", "iPhone-like"),
             "xmb": "PSP XMB",
-            "spotlight": "Spotlight"
+            "spotlight": "Spotlight",
+            "launcher": I18n.t("Лаунчер", "Launcher")
         })
     // names and hints of the keys (StartPrefs.keys)
     readonly property var names: ({
@@ -157,9 +158,17 @@ Column {
     // ---- the look picked above (Settings → Start → Menu look): its own values ----
     PxText {
         width: parent.width
+        visible: root.tune !== "launcher"
         wrapMode: Text.Wrap
         text: I18n.t("Настройки вида «", "Settings of the “") + root.styleNames[root.tune] + I18n.t("» — у каждого вида свои:", "” look; each look keeps its own:")
         font.bold: true
+    }
+    PxText {
+        width: parent.width
+        visible: root.tune === "launcher"
+        wrapMode: Text.Wrap
+        dim: true
+        text: I18n.t("У лаунчера нет отдельных настроек вида: это большое поле поиска и список программ. Поиск и файлы настраиваются ниже, в разделе «Поиск в Пуске».", "The launcher has no separate look settings: it is the big search field and app list. Search and files are set up below, under “Search in Start”.")
     }
 
     // ---- the four groups of the look's keys ----

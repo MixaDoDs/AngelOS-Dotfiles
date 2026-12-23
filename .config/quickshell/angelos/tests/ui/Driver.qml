@@ -441,7 +441,7 @@ Scope {
     // variants worth playing per scene ("" = the scene's default)
     readonly property var variants: ({
             "WallpaperFx": Wallpapers.transitions.map(t => t.id),
-            "StartMenu": ["classic", "win11", "fullscreen", "xmb", "spotlight"],
+            "StartMenu": ["classic", "win11", "fullscreen", "xmb", "spotlight", "launcher"],
             "DeskSwitch": WorkspaceAnim.styles.map(s => s.id),
             "OpenFx": WindowAnim.openStyles.map(s => s.id),
             "CloseFx": WindowAnim.closeStyles.map(s => s.id),

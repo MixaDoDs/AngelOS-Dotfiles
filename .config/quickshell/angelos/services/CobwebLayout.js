@@ -3,11 +3,12 @@
 // Where windows are on a screen (services/Cobweb): niri tells where floating windows are, not
 // tiled ones, so these are laid out the way niri does it — the way the region screenshot tool
 // (~/.local/bin/niri-screenshot-region) does: the active column centred in the working area
-// (center-focused-column "always"), the others beside it with the gaps, tiles from the top.
-// With another centring mode niri's view could be anywhere: then only the floating windows and
-// a column that fills the whole working area are placed.
+// (center-focused-column "always", or always-center-single-column with a single column), the
+// others beside it with the gaps, tiles from the top. With another centring mode niri's view
+// could be anywhere: then only the floating windows and a column that fills the whole working
+// area are placed.
 
-// gaps, center-focused-column and struts from niri's config text (comments stripped)
+// gaps, centring and struts from niri's config text (comments stripped)
 function parseLayout(text) {
     const src = String(text || "").replace(/\/\/[^\n]*/g, "");
     const num = (re, body, dflt) => {
@@ -15,6 +16,7 @@ function parseLayout(text) {
         return m ? parseFloat(m[1]) : dflt;
     };
     const center = /^\s*center-focused-column\s+"?([\w-]+)/m.exec(src);
+    const single = /^\s*always-center-single-column(?:\s+(true|false))?\s*$/m.exec(src);
     const struts = /^\s*struts\s*\{([^}]*)\}/m.exec(src);
     const body = struts ? struts[1] : "";
     const s = {};
@@ -23,6 +25,7 @@ function parseLayout(text) {
     return {
         "gaps": num(/^\s*gaps\s+([\d.]+)/m, src, 16),
         "center": center ? center[1] : "never",
+        "single": !!single && single[1] !== "false",
         "struts": s
     };
 }
@@ -96,18 +99,19 @@ function rects(windows, ws, sw, sh, zone, cfg) {
             return "normal";
         };
         const am = mode(cols[ac]), aw = width[ac];
+        const centered = cfg.center === "always" || (cfg.single && keys.length === 1);
         let xa = null;
         if (am === "fullscreen")
             xa = 0;
         else if (am === "maximized")
             xa = zone.left;
-        else if (cfg.center === "always")
+        else if (centered)
             xa = aw >= ww ? wx0 : wx0 + (ww - aw) / 2;
         else if (aw >= ww - 0.5)
             xa = wx0;
         // without centring, only the active column is known (when it fills the view)
         for (const c of keys) {
-            if (xa === null || (cfg.center !== "always" && c !== ac))
+            if (xa === null || (!centered && c !== ac))
                 continue;
             const m = mode(cols[c]);
             let y = m === "fullscreen" ? 0 : m === "maximized" ? zone.top : wy0 + cfg.gaps;
