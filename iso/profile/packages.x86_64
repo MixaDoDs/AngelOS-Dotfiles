@@ -10,6 +10,10 @@ intel-ucode
 sof-firmware
 mkinitcpio
 mkinitcpio-archiso
+mkinitcpio-nfs-utils
+nbd
+nfs-utils
+pv
 syslinux
 efibootmgr
 
@@ -74,6 +78,7 @@ foot
 # install.sh and the tests
 sudo
 git
+pkgconf
 openssh
 grim
 qemu-guest-agent
