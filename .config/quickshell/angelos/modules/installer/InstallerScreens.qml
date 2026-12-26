@@ -404,6 +404,65 @@ Scope {
                     }
                 }
             }
+            Item {
+                width: 1
+                height: Theme.u * 2
+            }
+            PxCheck {
+                text: I18n.t("Зашифровать системный раздел (LUKS2)", "Encrypt the system partition (LUKS2)")
+                checked: flow.encryptDisk
+                onToggled: checked => flow.encryptDisk = checked
+            }
+            PxText {
+                visible: flow.encryptDisk
+                width: parent.width
+                wrapMode: Text.Wrap
+                kind: "tiny"
+                dim: true
+                text: flow.tpm2Unlock
+                    ? I18n.t("Если TPM2 не откроет диск, понадобится этот отдельный пароль.", "If TPM2 can't unlock the disk, you'll need this separate passphrase.")
+                    : I18n.t("Этот отдельный пароль понадобится при каждом запуске до загрузки системы.", "You'll need this separate passphrase at each start, before the system boots.")
+            }
+            PxCheck {
+                visible: flow.encryptDisk && flow.tpm2Available
+                text: I18n.t("Авторазблокировка через TPM2", "Unlock automatically with TPM2")
+                checked: flow.tpm2Unlock
+                onToggled: checked => flow.tpm2Unlock = checked
+            }
+            PxText {
+                visible: flow.encryptDisk && !flow.tpm2Available
+                width: parent.width
+                wrapMode: Text.Wrap
+                kind: "tiny"
+                color: Theme.accent
+                text: I18n.t("TPM2 не найден: диск будет открываться паролем.", "No TPM2 found: the disk will unlock with its passphrase.")
+            }
+            PxField {
+                visible: flow.encryptDisk
+                width: parent.width
+                icon: "lock"
+                password: true
+                placeholder: I18n.t("пароль диска (от 12 символов)", "disk passphrase (12 characters or more)")
+                text: flow.diskPassphrase
+                onEdited: flow.diskPassphrase = text
+            }
+            PxField {
+                visible: flow.encryptDisk
+                width: parent.width
+                icon: "lock"
+                password: true
+                placeholder: I18n.t("пароль диска ещё раз", "disk passphrase again")
+                text: flow.diskPassphrase2
+                onEdited: flow.diskPassphrase2 = text
+                onAccepted: flow.next()
+            }
+            PxText {
+                visible: flow.diskTried && flow.encryptDisk && !!flow.diskProblem
+                width: parent.width
+                wrapMode: Text.Wrap
+                color: Theme.danger
+                text: "✕ " + flow.diskProblem
+            }
         }
     }
     Component {
@@ -438,6 +497,27 @@ Scope {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: I18n.t("Герой: ", "Hero: ") + flow.heroName + " (" + flow.login + ") · " + flow.zoneOrDefault + " · " + (I18n.english ? "English" : "Русский")
+            }
+            PxText {
+                visible: flow.encryptDisk
+                width: parent.width
+                wrapMode: Text.Wrap
+                color: Theme.accent
+                text: I18n.t("Системный раздел: LUKS2. Пароль диска задан отдельно.", "System partition: LUKS2. The disk passphrase is separate.")
+            }
+            PxText {
+                visible: flow.encryptDisk && flow.tpm2Unlock
+                width: parent.width
+                wrapMode: Text.Wrap
+                kind: "tiny"
+                text: I18n.t("TPM2 откроет диск автоматически. После изменения Secure Boot может понадобиться пароль диска.", "TPM2 will unlock the disk automatically. A Secure Boot change may require the disk passphrase.")
+            }
+            PxText {
+                visible: flow.encryptDisk && !flow.tpm2Unlock
+                width: parent.width
+                wrapMode: Text.Wrap
+                kind: "tiny"
+                text: I18n.t("Перед загрузкой системы каждый раз нужно будет ввести пароль диска.", "Enter the disk passphrase before the system boots each time.")
             }
         }
     }

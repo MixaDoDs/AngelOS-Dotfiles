@@ -20,7 +20,7 @@ chmod 440 /etc/sudoers.d/00-live
 mkdir /home/angel/AngelOS-Dotfiles
 tar -xf /root/angelos-src.tar -C /home/angel/AngelOS-Dotfiles
 rm /root/angelos-src.tar
-git -c safe.directory='*' -C /home/angel/AngelOS-Dotfiles remote set-url origin https://github.com/MixaDoDs/AngelOS-Dotfiles.git
+# Keep the origin selected by iso/build.sh; the target installation uses the same fork and branch.
 chown -R angel:angel /home/angel
 
 # the live is the installer: install.sh lays out the shell only, its packages are packages.x86_64's short list;
@@ -39,7 +39,13 @@ printf 'ANGELOS_SETUP_INTRO=0\nANGELOS_INSTALLER=1\n' >/home/angel/.config/envir
 chown angel:angel /home/angel/.config/environment.d/50-angelos-live.conf
 # install.sh only warns when pacman fails (a user's next update retries); an image without them is broken
 pacman -Q quickshell sddm niri >/dev/null
-[[ -x /home/angel/.local/bin/niri ]]   # angel-niri (scripts/angel-niri-install.sh links it there)
+if [[ ! -x /home/angel/.local/bin/niri ]]; then
+  echo "ERROR: angel-niri was not installed; build log: /home/angel/.cache/angel-niri-src/build.log" >&2
+  if [[ -s /home/angel/.cache/angel-niri-src/build.log ]]; then
+    tail -n 80 /home/angel/.cache/angel-niri-src/build.log >&2
+  fi
+  exit 1
+fi
 sed -i 's/^#CheckSpace/CheckSpace/' /etc/pacman.conf
 # a user's machine has its network up before install.sh; here nothing would bring it up
 systemctl enable NetworkManager.service

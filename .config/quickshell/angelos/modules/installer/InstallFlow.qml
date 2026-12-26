@@ -45,6 +45,22 @@ Scope {
     }
     property var disks: []                  // angelos-install-disk list: whole disks only
     property string disk: ""
+    property bool encryptDisk: false
+    property string diskPassphrase: ""
+    property string diskPassphrase2: ""
+    property bool diskTried: false
+    property bool tpm2Available: false
+    property bool tpm2Unlock: false
+    property bool tpm2ChoiceMade: false
+    readonly property string diskProblem: {
+        if (!encryptDisk)
+            return "";
+        if (diskPassphrase.length < 12)
+            return I18n.t("Пароль диска — не короче 12 символов.", "The disk passphrase must be at least 12 characters.");
+        if (diskPassphrase !== diskPassphrase2)
+            return I18n.t("Пароли диска не совпадают.", "The disk passphrases differ.");
+        return "";
+    }
     readonly property var diskInfo: disks.find(d => d.path === disk && !blocker(d)) || null
     // why a disk can't be picked ("" = it can): too small, or something on it is in use (the stick this runs from)
     function blocker(d) {
@@ -102,7 +118,7 @@ Scope {
             "id": "disk",
             "icon": "hdd",
             "title": I18n.t("Куда ставить?", "Where should it go?"),
-            "text": I18n.t("angelOS занимает весь диск. Рядом с Windows пока не встаёт.", "angelOS takes the whole disk. It can't sit next to Windows yet.")
+            "text": I18n.t("angelOS займёт весь диск. При желании системный раздел можно зашифровать.", "angelOS takes the whole disk. You can encrypt the system partition.")
         },
         {
             "id": "confirm",
@@ -148,7 +164,8 @@ Scope {
                 return;
             break;
         case "disk":
-            if (!diskInfo)
+            diskTried = true;
+            if (!diskInfo || (encryptDisk && diskProblem))
                 return;
             break;
         case "confirm":
@@ -209,14 +226,14 @@ Scope {
         progress = 0;
         phase = "check";
         errLines = [];
-        run.command = ["sudo", "-n", "env", "INSTALL_DISK=" + disk, "INSTALL_CONFIRM=" + disk, "INSTALL_USER=" + login, "INSTALL_TZ=" + zoneOrDefault, "INSTALL_LOCALE=" + (I18n.english ? "en_US.UTF-8" : "ru_RU.UTF-8"), "INSTALL_KB=" + (I18n.english ? "us" : "us,ru"), "/usr/local/bin/angelos-install-disk"];
+        run.command = ["sudo", "-n", "env", "INSTALL_DISK=" + disk, "INSTALL_CONFIRM=" + disk, "INSTALL_USER=" + login, "INSTALL_TZ=" + zoneOrDefault, "INSTALL_LOCALE=" + (I18n.english ? "en_US.UTF-8" : "ru_RU.UTF-8"), "INSTALL_KB=" + (I18n.english ? "us" : "us,ru"), "INSTALL_ENCRYPT=" + (encryptDisk ? "1" : "0"), "INSTALL_TPM2=" + (encryptDisk && tpm2Unlock ? "1" : "0"), "/usr/local/bin/angelos-install-disk"];
         run.running = true;
     }
     Process {
         id: run
-        // the password: one line on stdin, never in the arguments (ps shows those)
+        // account and disk credentials go over stdin, never in arguments (ps shows those)
         stdinEnabled: true
-        onStarted: write(root.password + "\n")
+        onStarted: write(root.password + "\n" + (root.encryptDisk ? root.diskPassphrase + "\n" : ""))
         stdout: SplitParser {
             onRead: line => {
                 const m = /^@@ (\S+) (\S+)/.exec(line);
@@ -232,7 +249,7 @@ Scope {
         onExited: code => {
             if (code === 0 && root.phase === "done") {
                 root.done = true;
-                root.password = root.password2 = "";
+                root.password = root.password2 = root.diskPassphrase = root.diskPassphrase2 = "";
             } else {
                 root.error = root.errLines.join("\n") || I18n.t("установщик вышел с кодом ", "the installer exited with ") + code;
             }
@@ -247,6 +264,7 @@ Scope {
             "angelos": I18n.t("ставлю angelOS и программы", "installing angelOS and its programs"),
             "gpu": I18n.t("драйвер видеокарты", "the graphics driver"),
             "boot": I18n.t("загрузчик", "the boot loader"),
+            "tpm2": I18n.t("привязываю авторазблокировку к TPM2", "enrolling automatic TPM2 unlock"),
             "done": I18n.t("готово", "done")
         })[phase] || ""
 
@@ -256,7 +274,13 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.disks = (JSON.parse(text).blockdevices || []).filter(d => d.type === "disk");
+                    const data = JSON.parse(text);
+                    root.disks = (data.blockdevices || []).filter(d => d.type === "disk");
+                    root.tpm2Available = data.tpm2 === true;
+                    if (!root.tpm2ChoiceMade) {
+                        root.tpm2Unlock = root.tpm2Available;
+                        root.tpm2ChoiceMade = true;
+                    }
                     // one disk it can go on (a laptop, a VM): picked already, Enter goes on
                     const usable = root.disks.filter(d => !root.blocker(d));
                     if (!root.diskInfo && usable.length === 1)

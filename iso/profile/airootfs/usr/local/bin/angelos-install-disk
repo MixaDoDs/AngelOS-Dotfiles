@@ -14,7 +14,14 @@
 set -Eeuo pipefail
 
 if [[ "${1:-}" == list ]]; then
-  exec lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,TRAN,RM,FSTYPE,LABEL,FSUSE%,MOUNTPOINTS -e 7,11
+  tpm2=false
+  if command -v systemd-cryptenroll >/dev/null 2>&1; then
+    devices="$(systemd-cryptenroll --tpm2-device=list 2>/dev/null || true)"
+    [[ "$devices" == *"/dev/tpm"* ]] && tpm2=true
+  fi
+  lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,TRAN,RM,FSTYPE,LABEL,FSUSE%,MOUNTPOINTS -e 7,11 |
+    jq --argjson tpm2 "$tpm2" '. + {tpm2: $tpm2}'
+  exit
 fi
 
 LOG=/var/log/angelos-install.log
@@ -23,11 +30,17 @@ STEP=check
 say() { STEP=$2; echo "@@ $1 $2" >&3; echo "== $(date +%T) $1 $2"; }
 die() { echo "✕ $*"; echo "✕ $*" >&4; exit 1; }
 M=/mnt U="${INSTALL_USER:-}"
-MOUNTED=0
+PKG_CACHE_DIR=/var/cache/angelos-install-pkg-cache
+MOUNTED=0 PKG_MOUNTED=0 CRYPT_OPEN=0
 cleanup() {
   local rc=$?
   rm -f "$M/etc/sudoers.d/99-angelos-install"
   ((rc == 0)) || { echo "@@ fail $STEP" >&3; tail -n 25 "$LOG" >&4; }
+  if ((rc != 0 && PKG_MOUNTED)); then
+    mkdir -p "$PKG_CACHE_DIR"
+    cp -an "$M/var/cache/pacman/pkg/." "$PKG_CACHE_DIR/" ||
+      echo "WARNING: could not preserve the downloaded package cache in $PKG_CACHE_DIR"
+  fi
   if ((MOUNTED)); then
     [[ -d $M/var/log ]] && cp "$LOG" "$M/var/log/angelos-install.log"
     # what install.sh left running in the chroot (gpg-agent of pacman-key…) keeps /mnt busy
@@ -40,6 +53,7 @@ cleanup() {
       umount -R -l "$M" || true
     fi
   fi
+  if ((CRYPT_OPEN)); then cryptsetup close angelos-cryptroot || true; fi
 }
 trap cleanup EXIT
 
@@ -62,34 +76,82 @@ LOCALE="${INSTALL_LOCALE:-en_US.UTF-8}"
 [[ $LOCALE =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ ]] && grep -q "^#\?$LOCALE UTF-8" /etc/locale.gen || die "INSTALL_LOCALE: no such locale $LOCALE"
 KB="${INSTALL_KB:-us,ru}"
 [[ $KB =~ ^[a-z]{2,3}(,[a-z]{2,3})*$ ]] || die "INSTALL_KB: XKB layouts, comma separated"
+ENCRYPT="${INSTALL_ENCRYPT:-0}" TPM2="${INSTALL_TPM2:-0}"
+QEMU_TEST="${INSTALL_QEMU_TEST:-0}"
+[[ $ENCRYPT == 0 || $ENCRYPT == 1 ]] || die "INSTALL_ENCRYPT must be 0 or 1"
+[[ $TPM2 == 0 || $TPM2 == 1 ]] || die "INSTALL_TPM2 must be 0 or 1"
+[[ $QEMU_TEST == 0 || $QEMU_TEST == 1 ]] || die "INSTALL_QEMU_TEST must be 0 or 1"
+[[ $ENCRYPT == 1 || $TPM2 == 0 ]] || die "TPM2 unlock requires disk encryption"
 IFS= read -r PASS || true
-[[ -n $PASS ]] || die "the password comes on stdin, one line"
+[[ -n $PASS ]] || die "the user password comes on stdin, one line"
+DISK_PASS=
+if [[ $ENCRYPT == 1 ]]; then
+  IFS= read -r DISK_PASS || true
+  (("${#DISK_PASS}" >= 12)) || die "the LUKS passphrase must be at least 12 characters"
+fi
+if [[ $TPM2 == 1 ]]; then
+  devices="$(systemd-cryptenroll --tpm2-device=list 2>/dev/null || true)"
+  [[ $devices == *"/dev/tpm"* ]] || die "TPM2 unlock was selected but no usable TPM2 device was found"
+fi
 curl -fsS --max-time 15 -o /dev/null https://archlinux.org || die "no internet: the system is downloaded"
 
 say 5 disk
 echo "$DISK before: $(lsblk -no NAME,SIZE,FSTYPE,LABEL "$DISK" | tr '\n' ';')"
 wipefs -af "$DISK"
 sgdisk -Z "$DISK"
-sgdisk -n1:0:+1G -t1:ef00 -c1:EFI -n2:0:0 -t2:8304 -c2:angelos "$DISK"
+PART_TYPE=8304
+[[ $ENCRYPT == 1 ]] && PART_TYPE=8309
+sgdisk -n1:0:+1G -t1:ef00 -c1:EFI -n2:0:0 -t2:"$PART_TYPE" -c2:angelos "$DISK"
 partprobe "$DISK"; udevadm settle
 mapfile -t P < <(lsblk -lnpo PATH,TYPE "$DISK" | awk '$2 == "part" {print $1}')
-((${#P[@]} == 2)) || die "the new partitions did not show up on $DISK"
+(("${#P[@]}" == 2)) || die "the new partitions did not show up on $DISK"
 mkfs.fat -F 32 -n EFI "${P[0]}"
-mkfs.btrfs -f -L angelos "${P[1]}"
-mount "${P[1]}" "$M"
+ROOT_DEV="${P[1]}"
+if [[ $ENCRYPT == 1 ]]; then
+  printf '%s' "$DISK_PASS" | cryptsetup luksFormat --type luks2 --label angelos-crypt --batch-mode --key-file=- "${P[1]}"
+  printf '%s' "$DISK_PASS" | cryptsetup open --key-file=- "${P[1]}" angelos-cryptroot
+  CRYPT_OPEN=1
+  ROOT_DEV=/dev/mapper/angelos-cryptroot
+fi
+mkfs.btrfs -f -L angelos "$ROOT_DEV"
+mount "$ROOT_DEV" "$M"
 for sv in @ @home @log @pkg; do btrfs subvolume create "$M/$sv"; done
 umount "$M"
 o=noatime,compress=zstd:1
-mount -o "$o,subvol=@" "${P[1]}" "$M"; MOUNTED=1
-mount --mkdir -o "$o,subvol=@home" "${P[1]}" "$M/home"
-mount --mkdir -o "$o,subvol=@log" "${P[1]}" "$M/var/log"
-mount --mkdir -o "$o,subvol=@pkg" "${P[1]}" "$M/var/cache/pacman/pkg"
+mount -o "$o,subvol=@" "$ROOT_DEV" "$M"; MOUNTED=1
+mount --mkdir -o "$o,subvol=@home" "$ROOT_DEV" "$M/home"
+mount --mkdir -o "$o,subvol=@log" "$ROOT_DEV" "$M/var/log"
+mount --mkdir -o "$o,subvol=@pkg" "$ROOT_DEV" "$M/var/cache/pacman/pkg"
+PKG_MOUNTED=1
+if [[ -d $PKG_CACHE_DIR ]]; then
+  cp -an "$PKG_CACHE_DIR/." "$M/var/cache/pacman/pkg/"
+  echo "restored package cache from $PKG_CACHE_DIR"
+fi
 mount --mkdir -o umask=0077 "${P[0]}" "$M/boot"
 
 say 10 base
 # -K: the new system's own pacman keyring (none is shared with the image or with other installs)
-pacstrap -K "$M" base linux linux-firmware sof-firmware amd-ucode intel-ucode btrfs-progs dosfstools \
-  networkmanager sudo git python curl nano
+# Slow mirrors and unstable links are common during installation. Serialize downloads and remove pacman's
+# low-speed cutoff; failed pacstrap attempts reuse complete packages already cached in the target's @pkg.
+sed -i -E '/^[[:space:]]*ParallelDownloads[[:space:]]*=/d; /^[[:space:]]*DisableDownloadTimeout[[:space:]]*$/d; /^\[options\][[:space:]]*$/a ParallelDownloads = 1\nDisableDownloadTimeout' \
+  /etc/pacman.conf
+if [[ $QEMU_TEST == 1 ]]; then
+  BASE_PACKAGES=(base linux btrfs-progs dosfstools cryptsetup networkmanager sudo git python curl nano iptables mkinitcpio qemu-guest-agent)
+else
+  BASE_PACKAGES=(base linux linux-firmware sof-firmware amd-ucode intel-ucode btrfs-progs dosfstools cryptsetup \
+    networkmanager sudo git python curl nano iptables mkinitcpio)
+fi
+for attempt in 1 2 3 4 5; do
+  if pacstrap -K "$M" "${BASE_PACKAGES[@]}"; then
+    break
+  fi
+  if ((attempt == 5)); then
+    die "pacstrap failed after $attempt attempts; completed downloads were saved for retry in this live session"
+  fi
+  delay=$((attempt * 15))
+  echo "pacstrap attempt $attempt failed; retrying in ${delay}s with the existing package cache"
+  sleep "$delay"
+done
 genfstab -U "$M" >>"$M/etc/fstab"
 
 say 30 system
@@ -114,26 +176,53 @@ echo "$U ALL=(ALL) NOPASSWD: ALL" >"$M/etc/sudoers.d/99-angelos-install"
 chmod 440 "$M"/etc/sudoers.d/{10-wheel,99-angelos-install}
 
 say 40 angelos
-# GitHub's main as it is today, however old the ISO (the owner's decision 05.11: the image is only rebuilt when the
-# installer changes); Settings → Updates follow main from there. GitHub out of reach: the image's own copy
-if ! c su - "$U" -c "git clone -q --depth 1 --branch main https://github.com/MixaDoDs/AngelOS-Dotfiles.git ~/AngelOS-Dotfiles"; then
+if [[ $QEMU_TEST == 1 ]]; then
+  c systemctl enable qemu-guest-agent.service
+else
+# same origin and branch as the live image, so a fork-built ISO installs from that fork too;
+# Settings → Updates follow the same branch. GitHub out of reach: the image's own copy
+iso_repo=/home/angel/AngelOS-Dotfiles
+DOTFILES_URL="$(git -c safe.directory='*' -C "$iso_repo" remote get-url origin 2>/dev/null || true)"
+DOTFILES_BRANCH="$(git -c safe.directory='*' -C "$iso_repo" branch --show-current 2>/dev/null || true)"
+case "$DOTFILES_URL" in
+  git@github.com:*) DOTFILES_URL="https://github.com/${DOTFILES_URL#git@github.com:}" ;;
+  ssh://git@github.com/*) DOTFILES_URL="https://github.com/${DOTFILES_URL#ssh://git@github.com/}" ;;
+esac
+[[ -n "$DOTFILES_URL" ]] || die "could not read the dotfiles repository from the live ISO"
+DOTFILES_BRANCH="${DOTFILES_BRANCH:-main}"
+printf -v clone_cmd 'git clone -q --depth 1 --branch %q %q ~/AngelOS-Dotfiles' "$DOTFILES_BRANCH" "$DOTFILES_URL"
+if ! c su - "$U" -c "$clone_cmd"; then
   echo "WARNING: GitHub out of reach, the image's copy of angelOS"
   rm -rf "$M/home/$U/AngelOS-Dotfiles"
   cp -a /home/angel/AngelOS-Dotfiles "$M/home/$U/AngelOS-Dotfiles"
   c chown -R "$U:$U" "/home/$U/AngelOS-Dotfiles"
 fi
+# GitHub's main may not yet have the libdisplay-info 0.4 build fix carried by this ISO.
+# Keep the target system's source-build fallback compatible even when the network clone worked.
+iso_niri_installer=/home/angel/AngelOS-Dotfiles/.config/quickshell/angelos/scripts/angel-niri-install.sh
+[[ -f "$iso_niri_installer" ]] || die "angel-niri installer is missing from the ISO"
+target_niri_installer="/home/$U/AngelOS-Dotfiles/.config/quickshell/angelos/scripts/angel-niri-install.sh"
+install -D -m 0755 "$iso_niri_installer" "$M$target_niri_installer"
+c chown "$U:$U" "$target_niri_installer"
 # wallpapers, apps, games and voice: the first run in the new system offers them (SetupIntro), not asked twice;
 # INTRO_SOUNDS=0: its background bake would hold the chroot busy — the first run makes the sounds itself
 c su - "$U" -c "cd ~/AngelOS-Dotfiles && INTERACTIVE=0 NO_MUSIC=1 NO_ANIM=1 ANGELOS_SELF_UPDATE=0 \
   KB_LAYOUTS=$KB INSTALL_SDDM=1 INSTALL_APPS=0 INSTALL_GAMING=0 GITHUB_LOGIN=0 \
   INSTALL_VOXTYPE=0 DOWNLOAD_VOXTYPE_MODEL=0 WALLPAPER_PACKS=none INTRO_SOUNDS=0 ./install.sh </dev/null"
+# Let Settings → Updates trust the repository that this image installed, including a fork.
+source_marker="$M/home/$U/.config/angelos/dotfiles-source"
+install -d "$(dirname "$source_marker")"
+printf 'repo=/home/%s/AngelOS-Dotfiles\nremote=%s\n' "$U" "$DOTFILES_URL" >"$source_marker"
+c chown "$U:$U" "/home/$U/.config/angelos/dotfiles-source"
 # install.sh only warns when a package fails (a user's update retries); a system without these doesn't start
 c pacman -Q quickshell sddm niri
 # the link points inside the new system: tested from there
 c test -x "/home/$U/.local/bin/niri" || die "angel-niri was not installed"
 c systemctl enable sddm.service
+fi
 
 say 80 gpu
+if [[ $QEMU_TEST != 1 ]]; then
 # the graphics driver, as CachyOS's own installer picks it (chwd: the open NVIDIA driver for Turing and newer,
 # 580xx / 470xx for older cards, PRIME on laptops; AMD, Intel, VMs). install.sh has added [cachyos] and [multilib]
 # by now. Its NVIDIA profiles build a DKMS module for Arch's kernel: the headers first
@@ -146,20 +235,47 @@ if ((nvidia)); then
   c sh -c 'pacman -Qq | grep -qE "^nvidia(-[0-9]+xx)?-utils$"' || die "NVIDIA: chwd installed no driver"
   c sh -c 'dkms status | grep -q "nvidia.*installed"' || die "NVIDIA: the driver's kernel module was not built"
 fi
+fi
 
 say 90 boot
 c bootctl --esp-path=/boot install
+# systemd's initramfs can read systemd-cryptenroll tokens; keep the passphrase as a recovery path
+if [[ $ENCRYPT == 1 ]]; then
+  sed -i -E 's|^HOOKS=.*$|HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)|' "$M/etc/mkinitcpio.conf"
+  if [[ $TPM2 == 1 ]]; then
+    # autodetect on some live images omits the TPM driver; the initramfs must expose it to systemd-cryptsetup.
+    sed -i -E 's|^MODULES=.*$|MODULES=(tpm_tis tpm_crb)|' "$M/etc/mkinitcpio.conf"
+  fi
+  c mkinitcpio -P
+  if [[ $TPM2 == 1 ]]; then
+    say 95 tpm2
+    printf '%s' "$DISK_PASS" | c systemd-cryptenroll --unlock-key-file=/dev/stdin \
+      --tpm2-device=auto --tpm2-pcrs=7 "${P[1]}"
+  fi
+fi
 # in a chroot bootctl leaves the firmware's boot entries alone: ours first, from the live (as archinstall does);
 # a firmware that refuses still finds \EFI\BOOT\BOOTX64.EFI
 efibootmgr --create --disk "$DISK" --part 1 --label angelOS --loader '\EFI\systemd\systemd-bootx64.efi' ||
   echo "WARNING: no firmware boot entry, the fallback path it is"
-uuid="$(blkid -s UUID -o value "${P[1]}")"
+root_uuid="$(blkid -s UUID -o value "$ROOT_DEV")"
 printf 'default angelos.conf\ntimeout 3\neditor no\n' >"$M/boot/loader/loader.conf"
 # one entry: mkinitcpio makes no fallback image any more
-printf 'title   angelOS\nlinux   /vmlinuz-linux\ninitrd  /initramfs-linux.img\noptions root=UUID=%s rootflags=subvol=@ rw quiet\n' \
-  "$uuid" >"$M/boot/loader/entries/angelos.conf"
+if [[ $ENCRYPT == 1 ]]; then
+  luks_uuid="$(blkid -s UUID -o value "${P[1]}")"
+  luks_options=
+  if [[ $TPM2 == 1 ]]; then
+    luks_options="rd.luks.options=${luks_uuid}=tpm2-device=auto "
+  fi
+  printf 'title   angelOS\nlinux   /vmlinuz-linux\ninitrd  /initramfs-linux.img\noptions rd.luks.name=%s=angelos-cryptroot %sroot=/dev/mapper/angelos-cryptroot rootflags=subvol=@ rw quiet\n' \
+    "$luks_uuid" "$luks_options" >"$M/boot/loader/entries/angelos.conf"
+else
+  printf 'title   angelOS\nlinux   /vmlinuz-linux\ninitrd  /initramfs-linux.img\noptions root=UUID=%s rootflags=subvol=@ rw quiet\n' \
+    "$root_uuid" >"$M/boot/loader/entries/angelos.conf"
+fi
 ls -R "$M/boot"
 # host keys are made by each machine's first sshd start, never carried over
 rm -f "$M"/etc/ssh/ssh_host_*
+unset PASS DISK_PASS
+rm -rf "$PKG_CACHE_DIR"
 
 say 100 done

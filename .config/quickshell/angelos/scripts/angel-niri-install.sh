@@ -87,6 +87,57 @@ build() {
     git -C "$src/$name" fetch --quiet origin || return 1
     git -C "$src/$name" checkout --quiet --force "$rev" || return 1
   done
+  # Arch's libdisplay-info 0.4.0 is newer than the crates.io Rust bindings pinned
+  # by this niri fork. Use the same compatibility fork and revision as upstream
+  # niri, including its transitive Smithay dependency, and keep --locked usable.
+  if pkg-config --atleast-version=0.4.0 libdisplay-info 2>/dev/null; then
+    step "$(_ 'using libdisplay-info 0.4-compatible Rust bindings' 'использую Rust-биндинги для libdisplay-info 0.4')"
+    python3 - "$src/angel-niri/Cargo.toml" "$src/angel-niri/Cargo.lock" <<'PY' || return 1
+from pathlib import Path
+import re
+import sys
+
+manifest_path, lock_path = map(Path, sys.argv[1:])
+revision = "a2890463af474e4ec3f0037d54d53caba2b9f38b"
+git_source = (
+    "git+https://github.com/PolyMeilex/libdisplay-info-rs"
+    f"?rev={revision}#{revision}"
+)
+manifest = manifest_path.read_text()
+patch = (
+    "[patch.crates-io]\n"
+    "# Support libdisplay-info v0.4.\n"
+    f'libdisplay-info = {{ git = "https://github.com/PolyMeilex/libdisplay-info-rs", rev = "{revision}" }}\n\n'
+)
+if "[patch.crates-io]" not in manifest:
+    marker = "[dev-dependencies]\n"
+    if manifest.count(marker) != 1:
+        raise SystemExit("unexpected Cargo.toml layout; cannot add libdisplay-info patch")
+    manifest = manifest.replace(marker, patch + marker, 1)
+elif f'libdisplay-info = {{ git = "https://github.com/PolyMeilex/libdisplay-info-rs", rev = "{revision}" }}' not in manifest:
+    raise SystemExit("Cargo.toml already has a different [patch.crates-io] section")
+manifest_path.write_text(manifest)
+
+lock = lock_path.read_text()
+for crate in ("libdisplay-info", "libdisplay-info-derive", "libdisplay-info-sys"):
+    pattern = re.compile(
+        rf'(?m)(^\[\[package\]\]\nname = "{re.escape(crate)}"\nversion = "[^"\n]+"\n)'
+        rf'source = "registry\+https://github\.com/rust-lang/crates\.io-index"\n'
+        rf'checksum = "[0-9a-f]+"\n'
+    )
+    lock, changed = pattern.subn(lambda match: match.group(1) + f'source = "{git_source}"\n', lock)
+    if changed == 0:
+        expected = re.compile(
+            rf'(?m)^\[\[package\]\]\nname = "{re.escape(crate)}"\nversion = "[^"\n]+"\n'
+            rf'source = "{re.escape(git_source)}"\n'
+        )
+        if len(expected.findall(lock)) != 1:
+            raise SystemExit(f"unexpected Cargo.lock entry for {crate}")
+    elif changed != 1:
+        raise SystemExit(f"expected one Cargo.lock entry for {crate}, found {changed}")
+lock_path.write_text(lock)
+PY
+  fi
   (cd "$src/angel-niri" && nice cargo build --release --locked >"$src/build.log" 2>&1) ||
     { step "$(_ "build log: $src/build.log" "лог сборки: $src/build.log")"; return 1; }
   mkdir -p -- "$dir" && install -m 0755 "$src/angel-niri/target/release/niri" "$dir/niri"
